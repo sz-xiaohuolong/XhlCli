@@ -15,12 +15,12 @@ public class MemoryManager {
         this.projectMemory = new LongTermMemory(projectStorageDir.resolve("long_term.jsonl"));
     }
 
-    public void saveGlobal(String content, String source) {
-        globalMemory.save(MemoryEntry.create(content, "global", source));
+    public boolean saveGlobal(String content, String source) {
+        return globalMemory.save(MemoryEntry.create(content, "global", source));
     }
 
-    public void saveProject(String content, String source) {
-        projectMemory.save(MemoryEntry.create(content, "project", source));
+    public boolean saveProject(String content, String source) {
+        return projectMemory.save(MemoryEntry.create(content, "project", source));
     }
 
     public List<MemoryEntry> loadAll() {

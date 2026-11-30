@@ -181,7 +181,11 @@ public class PlanExecuteAgent implements AgentRunner {
             if (outcome.persistAssistantMessage() && outcome.result() != null && !outcome.result().isBlank()) {
                 committedHistory.add(ChatMessage.assistant("[计划结果] " + outcome.result()));
                 if (memoryManager != null) {
-                    memoryManager.saveProject("用户目标: " + input + "\n计划执行结果: " + outcome.result(), "plan_agent");
+                    try {
+                        memoryManager.saveProject("用户目标: " + input + "\n计划执行结果: " + outcome.result(), "plan_agent");
+                    } catch (Exception e) {
+                        System.err.println("Warning: failed to persist project memory: " + e.getMessage());
+                    }
                 }
             }
 

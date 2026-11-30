@@ -66,8 +66,8 @@ final class DesktopCommands {
                 boolean global=arg.equals("--global")||arg.startsWith("--global ");
                 String content=global?arg.substring(8).strip():arg;
                 if(content.isBlank())throw new IllegalArgumentException("请填写要保存的记忆内容");
-                if(global)memory.saveGlobal(content,"user");else memory.saveProject(content,"user");
-                yield "已保存"+(global?"全局":"项目")+"长期记忆："+content;
+                boolean saved=global?memory.saveGlobal(content,"user"):memory.saveProject(content,"user");
+                yield (saved?"已保存":"该")+(global?"全局":"项目")+"长期记忆"+(saved?"：":"已存在，未重复保存：")+content;
             }
             case "/memory" -> switch(sub) {
                 case "","list" -> memories(memory.loadAll());

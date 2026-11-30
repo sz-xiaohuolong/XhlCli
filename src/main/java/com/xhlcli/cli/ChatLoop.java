@@ -85,21 +85,25 @@ public final class ChatLoop {
                 return;
             }
             String content = trimmed.substring(firstSpace + 1).trim();
-            if (content.startsWith("--global")) {
-                String fact = content.substring("--global".length()).trim();
-                if (fact.isBlank()) {
-                    renderer.printMessage("用法: /save --global <记忆内容>");
-                    return;
+            try {
+                if (content.startsWith("--global")) {
+                    String fact = content.substring("--global".length()).trim();
+                    if (fact.isBlank()) {
+                        renderer.printMessage("用法: /save --global <记忆内容>");
+                        return;
+                    }
+                    boolean saved = memoryManager.saveGlobal(fact, "user");
+                    renderer.printMessage((saved ? "已保存全局长期记忆: " : "该全局长期记忆已存在，未重复保存: ") + fact);
+                } else {
+                    if (content.isBlank()) {
+                        renderer.printMessage("用法: /save <记忆内容>");
+                        return;
+                    }
+                    boolean saved = memoryManager.saveProject(content, "user");
+                    renderer.printMessage((saved ? "已保存项目长期记忆: " : "该项目长期记忆已存在，未重复保存: ") + content);
                 }
-                memoryManager.saveGlobal(fact, "user");
-                renderer.printMessage("已保存全局长期记忆: " + fact);
-            } else {
-                if (content.isBlank()) {
-                    renderer.printMessage("用法: /save <记忆内容>");
-                    return;
-                }
-                memoryManager.saveProject(content, "user");
-                renderer.printMessage("已保存项目长期记忆: " + content);
+            } catch (java.io.UncheckedIOException e) {
+                renderer.printMessage("保存长期记忆失败: " + e.getMessage());
             }
         } else {
             renderer.printMessage("记忆管理器未初始化。");
@@ -155,16 +159,24 @@ public final class ChatLoop {
                         return;
                     }
                     String id = parts[2];
-                    boolean deleted = memoryManager.delete(id);
-                    if (deleted) {
-                        renderer.printMessage("已成功删除记忆 [" + id + "]。");
-                    } else {
-                        renderer.printMessage("未找到 ID 为 [" + id + "] 的记忆。");
+                    try {
+                        boolean deleted = memoryManager.delete(id);
+                        if (deleted) {
+                            renderer.printMessage("已成功删除记忆 [" + id + "]。");
+                        } else {
+                            renderer.printMessage("未找到 ID 为 [" + id + "] 的记忆。");
+                        }
+                    } catch (java.io.UncheckedIOException e) {
+                        renderer.printMessage("删除长期记忆失败: " + e.getMessage());
                     }
                 }
                 case "clear" -> {
-                    memoryManager.clearAll();
-                    renderer.printMessage("已清空所有长期记忆。");
+                    try {
+                        memoryManager.clearAll();
+                        renderer.printMessage("已清空所有长期记忆。");
+                    } catch (java.io.UncheckedIOException e) {
+                        renderer.printMessage("清空长期记忆失败: " + e.getMessage());
+                    }
                 }
                 default -> renderer.printMessage("未知子命令。用法: /memory <list|search <query>|recall <问题>|delete <id>|clear>");
             }

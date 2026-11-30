@@ -427,7 +427,7 @@ base
 
 ### 11.1.1 主前台记忆召回（2026-11-06）
 
-`ChatBootstrap → ReactAgent.setMemoryRecall → MemoryManager.recall → MemoryRetriever` 每轮只执行一次。MemoryManager 绑定全局/当前项目文件，查询不能指定路径；保留 JSONL 全量读取，发送给模型时只取选中内容。MemoryEntry 兼容五字段旧记录，新增 pinned=false、expiresAt=null、supersededBy=null；显式过期/被替代记录排除，坏行跳过，任一文件读取失败则本轮无动态记忆。
+`ChatBootstrap → ReactAgent.setMemoryRecall → MemoryManager.recall → MemoryRetriever` 每轮只执行一次。MemoryManager 绑定全局/当前项目文件，查询不能指定路径；保留 JSONL 全量读取，发送给模型时只取选中内容。LongTermMemory 写删清操作通过进程内按路径锁与跨进程侧车 `.lock` 文件锁串行化，经同目录临时文件 `force` + `ATOMIC_MOVE` 替换原文件并暴露 I/O 异常，仅在单文件内按 scope 与规范化文本跳过重复活跃记录。MemoryEntry 兼容五字段旧记录，新增 pinned=false、expiresAt=null、supersededBy=null；显式过期/被替代记录排除，坏行跳过，任一文件读取失败则本轮无动态记忆。
 
 检索采用中英文词项、IDF 加权查询覆盖率、pinned 优先、内容去重、完整命中段落节选。中文片段归一权重防止重叠 ngram 淹没技术词；当前含技术标识符时普通候选至少命中一个。指代问题仅补最多两条近期用户消息。默认 5 条/1500 估算 Token/0.18 最低分，可由环境或项目 .env 调整。算法与配置契约见[设计](specs/2026-11-06-memory-recall.md)。
 
