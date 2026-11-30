@@ -7,6 +7,7 @@ import com.xhlcli.llm.LlmException;
 import com.xhlcli.llm.StreamListener;
 import com.xhlcli.model.ChatMessage;
 import com.xhlcli.model.ChatResponse;
+import com.xhlcli.model.TokenUsage;
 import com.xhlcli.model.ToolCall;
 import com.xhlcli.model.ToolDefinition;
 import com.xhlcli.model.ToolResult;
@@ -17,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -59,6 +61,10 @@ public class SubAgent {
     private final StringBuilder toolEvidence = new StringBuilder();
     private boolean toolFailure;
     private boolean toolEvidenceComplete = true;
+    private TeamRunMetrics.RoleMetrics executionMetrics = TeamRunMetrics.RoleMetrics.empty();
+    private long llmNanos;
+
+    public synchronized TeamRunMetrics.RoleMetrics lastExecutionMetrics() { return executionMetrics; }
 
     public synchronized String toolEvidence() { return toolEvidence.toString(); }
     public synchronized boolean hasToolFailure() { return toolFailure; }
@@ -138,6 +144,8 @@ public class SubAgent {
      * 执行具体任务，支持将流式输出写入指定 PrintStream（如独立内存缓冲流）。
      */
     public synchronized TeamMessage execute(TeamMessage task, PrintStream out, CancellationToken cancellationToken) {
+        executionMetrics = TeamRunMetrics.RoleMetrics.empty();
+        llmNanos = 0;
         if (out == null) {
             out = System.out;
         }
@@ -175,12 +183,7 @@ public class SubAgent {
             };
 
             try {
-                ChatResponse response = llmClient.stream(
-                        conversationHistory,
-                        toolDefinitions,
-                        listener,
-                        cancellationToken
-                );
+                ChatResponse response = streamAndMeasure(listener, cancellationToken);
 
                 if (response.hasToolCalls() && role == TeamRole.WORKER && toolExecutor != null) {
                     finalOut.println();
@@ -226,6 +229,21 @@ public class SubAgent {
         }
 
         return TeamMessage.error(name, role, "已达到单任务最大工具调用轮数限制 (" + maxIterations + ")");
+    }
+
+    private ChatResponse streamAndMeasure(StreamListener listener, CancellationToken token) throws LlmException {
+        long started = System.nanoTime();
+        TokenUsage usage = TokenUsage.unknown();
+        try {
+            ChatResponse response = llmClient.stream(conversationHistory, toolDefinitions, listener, token);
+            usage = response.usage();
+            return response;
+        } finally {
+            llmNanos += System.nanoTime() - started;
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(llmNanos);
+            executionMetrics = executionMetrics.combine(new TeamRunMetrics.RoleMetrics(
+                    1, usage, elapsedMs - executionMetrics.durationMs()));
+        }
     }
 
     /**

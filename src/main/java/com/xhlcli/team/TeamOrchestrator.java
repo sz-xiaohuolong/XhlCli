@@ -31,6 +31,7 @@ public class TeamOrchestrator implements AgentRunner {
     private static final Logger log = Logger.getLogger(TeamOrchestrator.class.getName());
     private static final ObjectMapper MAPPER = new ObjectMapper();
     public static final int DEFAULT_MAX_RETRIES = 2;
+    public static final int DEFAULT_WORKER_POOL_SIZE = 2;
 
     public enum StepStatus {
         PENDING,
@@ -114,6 +115,9 @@ public class TeamOrchestrator implements AgentRunner {
     private final List<SubAgent> workers;
     private final SubAgent reviewer;
     private final List<ChatMessage> committedHistory = new ArrayList<>();
+    private volatile TeamRunMetrics lastRunMetrics;
+
+    public TeamRunMetrics lastRunMetrics() { return lastRunMetrics; }
 
     public TeamOrchestrator(LlmClient llmClient) {
         this(llmClient, null, List.of(), null, System.out, DEFAULT_MAX_RETRIES);
@@ -139,6 +143,17 @@ public class TeamOrchestrator implements AgentRunner {
             MemoryManager memoryManager,
             PrintStream out,
             int maxRetriesPerStep) {
+        this(llmClient, toolExecutor, toolDefinitions, memoryManager, out, maxRetriesPerStep, DEFAULT_WORKER_POOL_SIZE);
+    }
+
+    public TeamOrchestrator(
+            LlmClient llmClient,
+            ToolExecutor toolExecutor,
+            List<ToolDefinition> toolDefinitions,
+            MemoryManager memoryManager,
+            PrintStream out,
+            int maxRetriesPerStep,
+            int workerPoolSize) {
         this.llmClient = Objects.requireNonNull(llmClient, "llmClient cannot be null");
         this.toolExecutor = toolExecutor;
         this.toolDefinitions = toolDefinitions == null ? List.of() : List.copyOf(toolDefinitions);
@@ -148,11 +163,12 @@ public class TeamOrchestrator implements AgentRunner {
 
         // 1 个专职规划者（无工具）
         this.planner = new SubAgent("planner", TeamRole.PLANNER, llmClient, null, List.of());
-        // 2 个 Worker 池成员（持完整工具权限）
-        this.workers = List.of(
-                new SubAgent("worker-1", TeamRole.WORKER, llmClient, toolExecutor, this.toolDefinitions),
-                new SubAgent("worker-2", TeamRole.WORKER, llmClient, toolExecutor, this.toolDefinitions)
-        );
+        List<SubAgent> workerAgents = new ArrayList<>();
+        int poolSize = Math.max(1, workerPoolSize);
+        for (int i = 0; i < poolSize; i++) {
+            workerAgents.add(new SubAgent("worker-" + (i + 1), TeamRole.WORKER, llmClient, toolExecutor, this.toolDefinitions));
+        }
+        this.workers = List.copyOf(workerAgents);
         // 1 个专职审查者（无写工具权限）
         this.reviewer = new SubAgent("reviewer", TeamRole.REVIEWER, llmClient, null, List.of());
     }
@@ -182,23 +198,23 @@ public class TeamOrchestrator implements AgentRunner {
 
     private RunResult executeRun(String input, String context, RunEventSink events, CancellationToken cancellationToken) {
         if (cancellationToken == null) cancellationToken = new CancellationToken();
+        String runId = "team_run_" + UUID.randomUUID();
         RunState state = new RunState(input, context);
         state.baseline = toolExecutor == null ? null : TeamWorkspaceSnapshot.capture(projectDirectory, cancellationToken);
 
-        String runId = "team_run_" + UUID.randomUUID();
         if (input == null || input.isBlank()) {
-            return new RunResult(runId, RunStatus.COMPLETED, "", "Empty input", 0, TokenUsage.unknown());
+            return finishRun(state, runId, RunStatus.COMPLETED, "", "Empty input", List.of());
         }
 
         committedHistory.add(ChatMessage.user(input));
         if (cancellationToken != null && cancellationToken.isCancelled()) {
-            return new RunResult(runId, RunStatus.CANCELED, "⏹️ 已取消当前团队任务。", "Cancelled", 0, TokenUsage.unknown());
+            return finishRun(state, runId, RunStatus.CANCELED, "⏹️ 已取消当前团队任务。", "Cancelled", List.of());
         }
         if (!toolDefinitions.isEmpty() && !llmClient.capabilities().supportsTools()) {
             String msg = "当前模型 [" + llmClient.modelName() + "] 不支持工具调用，无法启动 Multi-Agent 团队协作。请使用 /model use 切换模型。";
             out.println("❌ " + msg);
             events.accept(new RunEvent.TextDelta(new RunEvent.Metadata(runId, 1, java.time.Instant.now(), 0), msg));
-            return new RunResult(runId, RunStatus.FAILED, msg, "MODEL_UNSUPPORTED_TOOLS", 0, TokenUsage.unknown());
+            return finishRun(state, runId, RunStatus.FAILED, msg, "MODEL_UNSUPPORTED_TOOLS", List.of());
         }
 
         // ==========================================
@@ -210,17 +226,17 @@ public class TeamOrchestrator implements AgentRunner {
         out.println("🧑‍💼 规划者正在分析任务并构建步骤依赖图...\n");
 
         TeamMessage planMsg = TeamMessage.task("orchestrator", "请为以下任务制定执行计划：\n" + input + "\n上下文与约束：\n" + context);
-        TeamMessage planResult = planner.execute(planMsg, out, cancellationToken);
+        TeamMessage planResult = runPlanner(planMsg, cancellationToken, state);
         planner.clearHistory();
 
         if (cancellationToken != null && cancellationToken.isCancelled()) {
-            return new RunResult(runId, RunStatus.CANCELED, "⏹️ 已取消当前团队任务。", "Cancelled", 0, TokenUsage.unknown());
+            return finishRun(state, runId, RunStatus.CANCELED, "⏹️ 已取消当前团队任务。", "Cancelled", List.of());
         }
         if (planResult.type() == TeamMessage.Type.ERROR) {
             String errorMsg = "❌ 规划阶段失败：" + planResult.content();
             out.println(errorMsg);
             committedHistory.add(ChatMessage.assistant(errorMsg));
-            return new RunResult(runId, RunStatus.FAILED, errorMsg, planResult.content(), 0, TokenUsage.unknown());
+            return finishRun(state, runId, RunStatus.FAILED, errorMsg, planResult.content(), List.of());
         }
 
         List<ExecutionStep> steps = parsePlan(planResult.content());
@@ -228,7 +244,7 @@ public class TeamOrchestrator implements AgentRunner {
             String errorMsg = "❌ 规划失败：未能解析出有效步骤列表。\n原始规划输出:\n" + planResult.content();
             out.println(errorMsg);
             committedHistory.add(ChatMessage.assistant(errorMsg));
-            return new RunResult(runId, RunStatus.FAILED, errorMsg, "Invalid plan format", 0, TokenUsage.unknown());
+            return finishRun(state, runId, RunStatus.FAILED, errorMsg, "Invalid plan format", List.of());
         }
 
         out.println("\n📋 执行计划列表：");
@@ -251,7 +267,7 @@ public class TeamOrchestrator implements AgentRunner {
 
         while (true) {
             if (cancellationToken != null && cancellationToken.isCancelled()) {
-                return new RunResult(runId, RunStatus.CANCELED, "⏹️ 已取消当前团队任务。", "Cancelled", 0, TokenUsage.unknown());
+                return finishRun(state, runId, RunStatus.CANCELED, "⏹️ 已取消当前团队任务。", "Cancelled", steps);
             }
 
             List<ExecutionStep> executable = getExecutableSteps(steps);
@@ -274,7 +290,7 @@ public class TeamOrchestrator implements AgentRunner {
                 runBatchParallel(executable, steps, workerPool, out, cancellationToken, state);
             }
             if (cancellationToken.isCancelled()) {
-                return new RunResult(runId, RunStatus.CANCELED, "已取消团队任务，已有修改保留。", "Cancelled", 0, TokenUsage.unknown());
+                return finishRun(state, runId, RunStatus.CANCELED, "已取消团队任务，已有修改保留。", "Cancelled", steps);
             }
             List<ExecutionStep> replacement = attemptReplan(steps, state, cancellationToken);
             if (replacement != null) {
@@ -299,8 +315,10 @@ public class TeamOrchestrator implements AgentRunner {
         out.println("🏁 第三阶段：汇总与成果看板");
         out.println("==================================================");
 
-        String finalDashboard = buildFinalDashboard(steps)
-                + "\n**重规划记录**：\n" + String.join("\n", state.revisions);
+        boolean anyFailed = steps.stream().anyMatch(s -> s.status() != StepStatus.COMPLETED);
+        RunStatus status = anyFailed ? RunStatus.FAILED : RunStatus.COMPLETED;
+        TeamRunMetrics metrics = state.metrics(runId, status, workers.size(), steps);
+        String finalDashboard = buildFinalDashboard(steps, state.revisions, metrics);
         out.println(finalDashboard);
 
         committedHistory.add(ChatMessage.assistant("[团队协作总结]\n" + finalDashboard));
@@ -312,9 +330,25 @@ public class TeamOrchestrator implements AgentRunner {
             }
         }
 
-        boolean anyFailed = steps.stream().anyMatch(s -> s.status() != StepStatus.COMPLETED);
-        RunStatus status = anyFailed ? RunStatus.FAILED : RunStatus.COMPLETED;
-        return new RunResult(runId, status, finalDashboard, anyFailed ? "Some steps failed" : "All steps finished", 1, TokenUsage.unknown());
+        return finishRun(metrics, finalDashboard, anyFailed ? "Some steps failed" : "All steps finished");
+    }
+
+    private RunResult finishRun(RunState state, String runId, RunStatus status, String answer,
+                                String reason, List<ExecutionStep> steps) {
+        return finishRun(state.metrics(runId, status, workers.size(), steps), answer, reason);
+    }
+
+    private RunResult finishRun(TeamRunMetrics metrics, String answer, String reason) {
+        lastRunMetrics = metrics;
+        return new RunResult(metrics.runId(), metrics.status(), answer, reason, metrics.totalLlmCalls(), metrics.totalUsage());
+    }
+
+    private TeamMessage runPlanner(TeamMessage message, CancellationToken token, RunState state) {
+        try {
+            return planner.execute(message, out, token);
+        } finally {
+            state.record(planner);
+        }
     }
 
     private void runStep(
@@ -354,7 +388,12 @@ public class TeamOrchestrator implements AgentRunner {
                 taskMsg = TeamMessage.task("orchestrator", retryPrompt);
             }
 
-            TeamMessage workResult = worker.execute(taskMsg, stepOut, cancellationToken);
+            TeamMessage workResult;
+            try {
+                workResult = worker.execute(taskMsg, stepOut, cancellationToken);
+            } finally {
+                state.record(worker);
+            }
             infrastructureFailure |= worker.hasToolFailure();
             if (!worker.isToolEvidenceComplete()) state.incompleteEvidence.add(step.id());
             appendEvidence(state, step.id(), "\n尝试 " + (retries + 1) + "\n实际工具证据：\n"
@@ -372,7 +411,12 @@ public class TeamOrchestrator implements AgentRunner {
 
             // 审查阶段
             stepOut.println("🔍 [" + reviewer.getName() + "] 正在审查步骤 [" + step.id() + "] 的产出...");
-            TeamMessage reviewMsg = reviewer.review(step.description(), workResult.content() + "\n实际工具结果：\n" + worker.toolEvidence(), stepOut, cancellationToken);
+            TeamMessage reviewMsg;
+            try {
+                reviewMsg = reviewer.review(step.description(), workResult.content() + "\n实际工具结果：\n" + worker.toolEvidence(), stepOut, cancellationToken);
+            } finally {
+                state.record(reviewer);
+            }
             reviewer.clearHistory();
 
             if (cancellationToken != null && cancellationToken.isCancelled()) {
@@ -399,6 +443,7 @@ public class TeamOrchestrator implements AgentRunner {
             // 审查未通过，检查重试次数
             if (retries < maxRetriesPerStep) {
                 retries++;
+                state.retries.incrementAndGet();
                 updateStep(steps, step.id(), step.withRetry(retries));
                 issuesFeedback = reviewResult.formatIssues();
                 stepOut.println("⚠️ 步骤 [" + step.id() + "] 审查未通过（打回重试 " + retries + "/" + maxRetriesPerStep + "）：");
@@ -475,13 +520,15 @@ public class TeamOrchestrator implements AgentRunner {
         executor.shutdown();
         boolean interrupted = Thread.interrupted();
         try {
-            while (!executor.awaitTermination(100, TimeUnit.MILLISECONDS)) {
+            while (!executor.isTerminated()) {
+                try {
+                    if (executor.awaitTermination(100, TimeUnit.MILLISECONDS)) break;
+                } catch (InterruptedException e) {
+                    interrupted = true;
+                    cancellationToken.cancel();
+                }
                 if (cancellationToken.isCancelled()) executor.shutdownNow();
             }
-        } catch (InterruptedException e) {
-            interrupted = true;
-            cancellationToken.cancel();
-            executor.shutdownNow();
         } finally {
             if (interrupted) Thread.currentThread().interrupt();
         }
@@ -618,6 +665,7 @@ public class TeamOrchestrator implements AgentRunner {
     }
 
     private static final class RunState {
+        final long started = System.nanoTime();
         final String goal;
         final String context;
         final Map<String, String> evidence = new ConcurrentHashMap<>();
@@ -625,10 +673,32 @@ public class TeamOrchestrator implements AgentRunner {
         final Set<String> eligible = ConcurrentHashMap.newKeySet();
         final Set<String> evaluated = new HashSet<>();
         final List<String> revisions = new ArrayList<>();
+        final java.util.concurrent.atomic.AtomicInteger retries = new java.util.concurrent.atomic.AtomicInteger();
+        private final Map<TeamRole, TeamRunMetrics.RoleMetrics> roles = new EnumMap<>(TeamRole.class);
         int replans;
         String recoveryContext = "";
         TeamWorkspaceSnapshot baseline;
         RunState(String goal, String context) { this.goal = goal; this.context = context; }
+
+        void record(SubAgent agent) {
+            TeamRunMetrics.RoleMetrics metrics = agent.lastExecutionMetrics();
+            synchronized (this) {
+                roles.merge(agent.getRole(), metrics, TeamRunMetrics.RoleMetrics::combine);
+            }
+        }
+
+        synchronized TeamRunMetrics metrics(String runId, RunStatus status, int poolSize, List<ExecutionStep> steps) {
+            var empty = TeamRunMetrics.RoleMetrics.empty();
+            return new TeamRunMetrics(runId, status, poolSize, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started),
+                    roles.getOrDefault(TeamRole.PLANNER, empty), roles.getOrDefault(TeamRole.WORKER, empty),
+                    roles.getOrDefault(TeamRole.REVIEWER, empty), steps.size(),
+                    count(steps, StepStatus.COMPLETED), count(steps, StepStatus.FAILED), count(steps, StepStatus.SKIPPED),
+                    retries.get(), replans);
+        }
+
+        private static int count(List<ExecutionStep> steps, StepStatus status) {
+            return (int) steps.stream().filter(step -> step.status() == status).count();
+        }
     }
 
     private List<ExecutionStep> attemptReplan(List<ExecutionStep> steps, RunState state, CancellationToken token) {
@@ -682,7 +752,7 @@ public class TeamOrchestrator implements AgentRunner {
                 + "\n调整范围：" + (early ? "全部剩余任务" : "仅失败步骤及其下游依赖，其他待办定义原样保留")
                 + "\n执行证据：\n" + evidence;
         out.println("🔄 步骤修正耗尽，正在评估" + (early ? "剩余计划" : "失败分支") + "是否需要调整...");
-        TeamMessage response = planner.execute(TeamMessage.task("orchestrator", prompt), out, token);
+        TeamMessage response = runPlanner(TeamMessage.task("orchestrator", prompt), token, state);
         planner.clearHistory();
         if (token.isCancelled()) return null;
         try {
@@ -713,7 +783,7 @@ public class TeamOrchestrator implements AgentRunner {
         }
     }
 
-    private String buildFinalDashboard(List<ExecutionStep> steps) {
+    private String buildFinalDashboard(List<ExecutionStep> steps, List<String> revisions, TeamRunMetrics metrics) {
         StringBuilder sb = new StringBuilder();
         sb.append("### 🎯 Multi-Agent 协同执行看板\n\n");
         sb.append("| 步骤 ID | 类型 | 状态 | 重试次数 | 审查结论 | 描述 |\n");
@@ -747,7 +817,20 @@ public class TeamOrchestrator implements AgentRunner {
                 sb.append(step.result().trim()).append("\n");
             }
         }
+        sb.append("\n**重规划记录**：\n").append(String.join("\n", revisions));
+        sb.append("\n\n**运行统计**：耗时 %d ms，LLM 调用 %d 次，总 Token %s。%s，%s，%s。".formatted(
+                metrics.wallClockMs(), metrics.totalLlmCalls(), tokenCount(metrics.totalUsage()),
+                roleSummary("Planner", metrics.planner()), roleSummary("Worker", metrics.worker()),
+                roleSummary("Reviewer", metrics.reviewer())));
         return sb.toString();
+    }
+
+    private static String roleSummary(String name, TeamRunMetrics.RoleMetrics role) {
+        return "%s %d 次 / %s Token / %d ms".formatted(name, role.calls(), tokenCount(role.usage()), role.durationMs());
+    }
+
+    private static String tokenCount(TokenUsage usage) {
+        return usage.known() ? Long.toString((long) usage.inputTokens() + usage.outputTokens()) : "unknown";
     }
 
     @Override

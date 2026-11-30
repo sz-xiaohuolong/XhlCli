@@ -1,6 +1,12 @@
 # XhlCLI 项目全局进度 (Progress)
 
-## 当前任务：桌面端 Plan 划线批注与 Diff 行内评论回发（2026-11-17）
+## 当前任务：多 Agent 最小化评估与三组同模型对照（2026-11-30）
+
+已完成 `TeamRunMetrics`、`SubAgent` / `TeamOrchestrator` 分角色 Token 与耗时汇总、可配置 `workerPoolSize` 及 `com.xhlcli.team.eval` + `scripts/team_minimal_eval.py` 6 题三组同模型对照评测框架（`REACT_SINGLE` / `TEAM_SERIAL_1W` / `TEAM_PARALLEL_2W`）。需求：[PRD](prd/multi-agent-minimal-evaluation.md)（`FROZEN`）；方案：[Spec](specs/2026-11-30-multi-agent-minimal-evaluation-design.md)（`IMPLEMENTED`）；计划：[Plan](plans/2026-11-30-multi-agent-minimal-evaluation.md)（`COMPLETED`）；实测与人工验收步骤：[验收报告](engineering/multi-agent-minimal-evaluation-verification.md)。
+
+验证事实：专项 51 项与全量 `./mvnw -q test` 753 项（0 失败/0 错误，1 项既有 `HeadroomLiveTest` 跳过）通过；`./mvnw -q package -DskipTests` 与 `--mode mock` 18/18 客观通过（加速比 1.72x / 并行题 1.97x）；独立 Review 修复了非 Java 题误注册 `execute_command` 导致 `[HITL]` 硬中止的夹具缺陷；真实 `deepseek-flash`（`reasoning=none`）三组对照完成：`REACT_SINGLE` 6/6（45,483 Token / 23.1s）、`TEAM_SERIAL_1W` 6/6（197,583 Token / 148.3s）、`TEAM_PARALLEL_2W` 4/6（441,599 Token / 222.6s，并行题子集加速比 1.24x，三组伪完成均为 0）。工作区原有未提交修改（`.gitignore`、`AGENTS.md`、`docs/PROJECT.md`、`docs/RESEARCH.md`、`GLOSSARY.md`、`docs/prd/phase-20-verification-repair.md`）均原样保留。
+
+## 前次任务：桌面端 Plan 划线批注与 Diff 行内评论回发（2026-11-17）
 
 桌面端 Plan 内联划词批注/双栏精审、备注执行及 Diff 行内评论回发闭环已完成实现与验证。范围涵盖 `ExecutionPlan`、`PlanExecuteAgent`、`DesktopService`（`execute + notes`、自动重规划透传备注、`32000` 字符上限与脱敏落盘）及桌面模块 `annotations.mjs`、`plan-review.jsx`、`diff-review.jsx`、`app.jsx`。需求：[REQ-PDA01～PDA04](prd/desktop-plan-diff-annotations.md)（`FROZEN`）；方案：[设计](specs/2026-11-17-desktop-plan-diff-annotations-design.md)（`APPROVED`）；计划：[实施计划](plans/2026-11-17-desktop-plan-diff-annotations.md)；验证与人工步骤：[验收记录](engineering/desktop-plan-diff-annotations-verification.md)。
 

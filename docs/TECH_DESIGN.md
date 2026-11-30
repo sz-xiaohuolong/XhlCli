@@ -77,6 +77,12 @@ Electron 私有 RPC 白名单新增 `schedules.list/save/runs/toggle/run/cancel/
 
 Team 最终结果经 `ReactAgent.recordExternalTurn()` 写入进程内对话，支持下一轮追问。`SafeHistory` 在终端读取器绑定后加载原有文件，并增量追加输入；它不保存完整聊天或恢复 Team 状态。验收与流程说明见 [本次证据](engineering/team-routing-and-replanning-verification.md)。v1.1 的快照、后台任务租约和底层取消修复仍为独立待实施规划。
 
+## 2.1.1 多 Agent 运行计量与最小化三组对照评测（2026-11-30）
+
+`SubAgent.execute()` 通过 `streamAndMeasure()` 对单次执行内所有 LLM 流式调用记录调用次数、耗时与 `TokenUsage`（任一调用未回报用量时如实传播 `known=false`），经 `lastExecutionMetrics()` 暴露。`TeamOrchestrator` 支持通过新增构造重载配置 `workerPoolSize`（默认 `DEFAULT_WORKER_POOL_SIZE = 2`），在 `RunState` 中线程安全汇总 `Planner`、`Worker`、`Reviewer`（含并发临时 `localReviewer`）三类角色指标及整轮 `wallClockMs`，将真实总用量与总调用数回填至 `RunResult`，并通过 `lastRunMetrics()` 与最终看板统计行输出。
+
+`com.xhlcli.team.eval` 包与 `scripts/team_minimal_eval.py` 提供最小化 6 题客观评测集（`MinimalEvalSuite`，含微型 Java 沙箱编译运行校验 `EvalJavaCheck`），在隔离临时目录中对同一模型执行 `REACT_SINGLE`、`TEAM_SERIAL_1W`、`TEAM_PARALLEL_2W` 三组对照，输出脱敏的 `report.json` 与 `summary.md`。真实 `deepseek-flash` 对照数据与人工验收步骤见[验收报告](engineering/multi-agent-minimal-evaluation-verification.md)。
+
 ## 2.2 历史已交付技术基线 (Phase 17, v0.15.1)
 
 - **图片多模态上下文预处理与视觉防御护栏子系统 (Phase 17B)**：
