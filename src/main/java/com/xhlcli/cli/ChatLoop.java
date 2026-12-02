@@ -1,11 +1,14 @@
 package com.xhlcli.cli;
 
 import com.xhlcli.agent.AgentRunner;
+import com.xhlcli.agent.ReactAgent;
 import com.xhlcli.config.ChatConfig;
+import com.xhlcli.context.ContextCompactionReport;
 import com.xhlcli.llm.CancellationToken;
 import com.xhlcli.render.TerminalRenderer;
 import com.xhlcli.render.TerminalStatus;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -55,25 +58,48 @@ public final class ChatLoop {
     public com.xhlcli.runtime.task.DurableTaskManager getDurableTaskManager() { return this.durableTaskManager; }
 
     private void printContext() {
-        if (contextAssembler != null) {
-            renderer.printMessage("Context Window: " + contextAssembler.getBudget().getContextWindow());
-            renderer.printMessage("Available for conversation: " + contextAssembler.getBudget().getAvailableForConversation());
-        } else {
-            renderer.printMessage("Context manager not initialized.");
-        }
-        if (agent instanceof com.xhlcli.agent.ReactAgent react) {
+        if (agent instanceof ReactAgent react) {
+            var usage = react.contextUsage();
+            if (usage != null) {
+                renderer.printMessage("上下文窗口（Context Window）：" + usage.window());
+                renderer.printMessage(String.format(Locale.ROOT,
+                        "校准系数 %.3f，历史估算 %d Token，总请求估算 %d Token，占用 %.1f%%",
+                        usage.calibrationFactor(), usage.historyTokens(), usage.requestTokens(), usage.ratio() * 100));
+            } else {
+                renderer.printMessage("当前会话未配置上下文预算。");
+            }
+            var policy = react.compactionPolicy();
+            renderer.printMessage(String.format(Locale.ROOT, "压缩触发水位 %.0f%%，目标水位 %.0f%%",
+                    policy.highWatermarkRatio() * 100, policy.lowWatermarkRatio() * 100));
+            renderer.printMessage(ContextCompactionReport.describe(react.lastCompactionReport()));
             renderer.printMessage(com.xhlcli.context.ContextOptimizationReport.describe(
                     react.contextOptimizationEnabled(), react.lastContextOptimization()));
             var recalled = react.lastMemoryRecall();
             if (recalled == null) renderer.printMessage("主对话尚无本轮记忆召回记录。");
             else printRecall("主对话最近一轮实际注入", recalled);
+        } else if (contextAssembler != null) {
+            renderer.printMessage("Context Window: " + contextAssembler.getBudget().getContextWindow());
+            renderer.printMessage("Available for conversation: " + contextAssembler.getBudget().getAvailableForConversation());
+        } else {
+            renderer.printMessage("当前会话未配置上下文预算。");
         }
     }
 
     private void compactHistory() {
-        renderer.printMessage("Compacting history...");
-        agent.clearHistory(); // just a simplified version
-        renderer.printMessage("History compacted.");
+        if (!(agent instanceof ReactAgent react)) {
+            renderer.printMessage("当前会话不支持历史压缩。");
+            return;
+        }
+        var token = new CancellationToken();
+        if (!activeResponse.compareAndSet(null, token)) {
+            renderer.printMessage("当前请求仍在执行，请结束后再压缩历史。");
+            return;
+        }
+        try {
+            renderer.printMessage(ContextCompactionReport.describe(react.compactHistoryNow(token)));
+        } finally {
+            activeResponse.compareAndSet(token, null);
+        }
     }
 
     private void saveMemory(String input) {
@@ -439,7 +465,7 @@ public final class ChatLoop {
                 try {
                     com.xhlcli.llm.LlmClient newClient = providerRegistry.createClient(desc, diagnostics != null ? diagnostics : (msg, data) -> {});
                     this.currentClient = newClient;
-                    if (agent instanceof com.xhlcli.agent.ReactAgent ra) {
+                    if (agent instanceof ReactAgent ra) {
                         ra.setClient(newClient);
                     }
                     if (planAgent != null) {
@@ -451,7 +477,14 @@ public final class ChatLoop {
                     if (compactor != null) {
                         compactor.setClient(newClient);
                     }
-                    if (contextAssembler != null) {
+                    var usage = agent instanceof ReactAgent ra ? ra.contextUsage() : null;
+                    if (usage != null) {
+                        if (usage.ratio() > 1.0) {
+                            renderer.printMessage(String.format(Locale.ROOT,
+                                    "⚠️ 当前请求估算 %d Token，超出新模型的可用预算。可使用 /compact 压缩历史。",
+                                    usage.requestTokens()));
+                        }
+                    } else if (contextAssembler != null) {
                         contextAssembler.getBudget().updateContextWindow(newClient.capabilities().maxContextWindow());
                         int historyTokens = com.xhlcli.context.TokenBudget.estimateTokens(agent.history());
                         int available = contextAssembler.getBudget().getAvailableForConversation();

@@ -439,7 +439,7 @@ base
 
 ContextAssembler 将选中资料作为独立 USER 消息插到系统消息之后，包含来源、时间与参考边界，复制请求而不修改历史。每次请求使用同一工具定义快照计算预算并发送；实际系统、工具 schema、对话、图片和输出预留共同占用窗口。内循环仅缩减本轮快照；基础请求超限明确返回 CONTEXT_BUDGET，不为召回额外调用 LLM 摘要，不截断当前输入与规则。
 
-`/memory recall <问题>` 只读预览；`/context` 显示最近实际发送的结果，预算拒绝时保留上一已发送快照，`/clear` 清除该快照。Plan、Team、后台 Agent 保留原路径；后台使用 setMemorySupplier 的全量快照语义。新主路径不采用下述旧路径的自动压缩流程。测试、评测局限和人工步骤见[验收](engineering/memory-recall-verification.md)。
+`/memory recall <问题>` 只读预览；`/context` 显示最近实际发送的结果、校准占用比与压缩报告，预算拒绝时保留上一已发送快照，`/clear` 清除该快照。Plan、Team 保留原路径；后台 Agent 已补齐 `ConversationHistoryCompactor` 与溢出归档器；主前台已升级为下述 11.1.3 混合分层上下文压缩流水线。测试、评测局限和人工步骤见[验收](engineering/memory-recall-verification.md)。
 
 ### 11.1.2 前台工具正文的可选 Headroom 压缩（2026-11-15）
 
@@ -452,6 +452,14 @@ CLI `ChatBootstrap` 和桌面 `DesktopAgent` 使用同一个 `ContextOptimizer.f
 `ContextOptimizationReport` 保存最近一次尝试的状态、固定原因、消息估算前后值、变更条数及耗时。CLI `/context` 读取 Agent，`/clear` 同时清空记录；桌面 `DesktopService` 保存到聊天 `contextOptimization` 元数据，`DesktopCommands` 兼容旧聊天缺记录和未知报告。报告不含正文，估算发生在记忆组装前且不含工具定义，不代表账单或已发送的模型请求。
 
 此能力只装配到 CLI、桌面普通前台路径，Plan、Team、后台和 Runtime API 保持原有装配。真实 Headroom 与模拟模型的联调、测试范围及使用步骤见[验收记录](engineering/headroom-context-optimization-verification.md)。
+
+### 11.1.3 混合分层上下文压缩（2026-12-02）
+
+主前台（CLI `ReactAgent`、`DesktopAgent`）与 `BackgroundTaskRunner` 已统一接入混合分层上下文压缩流水线（设计见[方案](specs/2026-12-02-hybrid-context-compaction-design.md)，验收见[记录](engineering/hybrid-context-compaction-verification.md)）：
+
+- **真实用量校准与双水位门控（`TokenBudget` + `ContextCompactionPolicy`）**：保留原有字符估算与方法兼容的同时，利用每次响应返回的已知 `TokenUsage.inputTokens()` 做 EMA 动态校准（系数区间 `[0.5, 2.5]`，切换模型或 `/clear` 时重置）；`DesktopService` 按会话与模型跨轮持久化校准系数。当校准后占用率低于高水位 `80%` 且未超硬预算时，保持工作历史 Append-Only 原样发送以保护服务端 Prefix KV Cache。
+- **入口超限归档与 L1 确定性工具折叠（`ToolResultBudget` + `ToolObservationFolder`）**：`ToolResultBudget` 在有损截断前通过 `OverflowArchiver` 将完整观察经 `SecretRedactor` 脱敏后原子落盘至 `.xhlcli/cache/tool-overflow/`；触达 `80%` 水位后，优先运行零 LLM 开销的 `ToolObservationFolder`，在保护最近 5 个完整迭代组的前提下按「语义失效（已被后续修改覆盖的旧读盘、已解决的旧命令失败、旧 diff）$\to$ 高噪输出 $\to$ 窗口外工具」折叠 `data`（对 `summary`-heavy 观察亦折叠长 `summary`），压至 `50%` 低水位即止。
+- **L2/L3 兜底分组滚动摘要与安全回滚（`ConversationTurnGrouper` + `ConversationHistoryCompactor`）**：L1 折叠后仍高于 `50%` 或超硬预算时，按不可拆分的 `ASSISTANT(tool_calls)` + `TOOL` 迭代组切分并按摘要模型窗口分批滚动合并历史，以 `Role.USER` 承载结构化摘要并锚定精简后的 `Pinned Goal & Constraints`；摘要异常、取消、空白或流式未完整结束（`ChatResponse.complete() == false`）时保留原历史不覆写。CLI `/compact` 已接通真实分层压缩，`/context` 展示占用比、校准系数、双水位与 `ContextCompactionReport`。
 
 ### 11.2 压缩门槛
 

@@ -10,8 +10,13 @@ import com.xhlcli.model.ToolOutput;
 import com.xhlcli.model.ToolResult;
 import com.xhlcli.model.ToolResultStatus;
 import com.xhlcli.tool.demo.EchoTool;
+import com.xhlcli.tool.local.ReadFileTool;
+import com.xhlcli.tool.local.WorkspacePathResolver;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongSupplier;
@@ -65,6 +70,22 @@ class DefaultToolExecutorTest {
         assertTrue(result.originalChars() > result.observationJson(mapper).length());
         assertTrue(result.observationJson(mapper).length() <= 180);
         assertTrue(result.continueHint().contains("narrower"));
+    }
+
+    @Test
+    void archivesFullReadFileOutputBeforeResultBudgetLosesTheTail(@TempDir Path project) throws Exception {
+        String text = "文件首行\n" + "内容".repeat(4500) + "\n文件末行 password=secret";
+        Files.writeString(project.resolve("long.txt"), text);
+        var executor = new DefaultToolExecutor(new ToolRegistry(List.of(new ReadFileTool(new WorkspacePathResolver(project)))),
+                new ToolSchemaValidator(mapper), ToolResultBudget.forProject(mapper, project, value -> value),
+                mapper, System::nanoTime);
+        var result = executor.execute(new ToolCall("read", "read_file", "{\"path\":\"long.txt\"}"), new CancellationToken());
+        assertEquals(ToolResultStatus.SUCCESS, result.status());
+        assertTrue(result.truncated());
+        assertTrue(result.summary().startsWith("文件首行"));
+        Path archive = Path.of(result.data().path("overflow_file").asText());
+        assertEquals(text.replace("password=secret", "password=***"),
+                mapper.readTree(archive.toFile()).path("summary").asText());
     }
 
     @Test

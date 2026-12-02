@@ -44,6 +44,25 @@ public class ContextAssembler {
         return new RecalledContext(messages, fitted);
     }
 
+    /** 召回结果的估算单位是未校准 Token，注入前先换算可用空间。 */
+    public RecalledContext withCalibratedRecall(List<ChatMessage> history, List<ToolDefinition> tools,
+                                                MemoryRecallResult recall) {
+        if (budget.remainingHardBudget(history, tools) < 0) {
+            throw new IllegalArgumentException("基础请求已超出上下文预算");
+        }
+        double factor = budget.calibrationFactor();
+        int inputLimit = budget.effectiveInputLimit();
+        int calibratedRawLimit = (int) Math.floor(inputLimit / factor);
+        if (Math.ceil(calibratedRawLimit * factor) > inputLimit) calibratedRawLimit--;
+        int available = Math.min(budget.remainingInputTokens(history, tools),
+                calibratedRawLimit - budget.estimateRequestInputTokens(history, tools));
+        var assembled = withRecall(history, tools, recall.fitBudget(available));
+        if (budget.remainingHardBudget(assembled.messages(), tools) < 0) {
+            throw new IllegalStateException("记忆注入后的请求超过校准预算");
+        }
+        return assembled;
+    }
+
     /**
      * 组装完整的上下文
      */

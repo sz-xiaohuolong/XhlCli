@@ -2,6 +2,7 @@ package com.xhlcli.runtime.task;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.agent.*;
+import com.xhlcli.context.TokenBudget;
 import com.xhlcli.llm.*;
 import com.xhlcli.model.*;
 import org.junit.jupiter.api.Test;
@@ -173,6 +174,51 @@ class BackgroundTaskRunnerTest {
         assertEquals(TaskStatus.FAILED, result.status());
         assertTrue(result.error().contains("上下文"));
         assertEquals(0, requests.get(), "超预算不能触发摘要或主模型请求");
+    }
+
+    @Test void summarizesOlderToolIterationsWhenCalibratedUsageReachesWatermark() throws Exception {
+        for (int i = 1; i <= 6; i++) {
+            Files.writeString(temp.resolve("note-" + i + ".txt"), ("第" + i + "个文件的正文。").repeat(70));
+        }
+        AtomicInteger turns = new AtomicInteger();
+        AtomicInteger summaries = new AtomicInteger();
+        LlmClient client = new LlmClient() {
+            @Override public ModelCapabilities capabilities() {
+                return new ModelCapabilities(8500, true, false, false, "none", false);
+            }
+
+            @Override public ChatResponse stream(List<ChatMessage> messages, List<ToolDefinition> tools,
+                                                  StreamListener listener, CancellationToken token) {
+                if (tools.isEmpty()) {
+                    summaries.incrementAndGet();
+                    assertTrue(messages.getLast().content().contains("note-1.txt"));
+                    assertFalse(messages.getLast().content().contains("note-6.txt"));
+                    return new ChatResponse("已读第一个文件", TokenUsage.unknown());
+                }
+                int turn = turns.incrementAndGet();
+                if (turn > 6) {
+                    assertTrue(messages.stream().anyMatch(m -> m.content().startsWith("【上下文压缩摘要】")));
+                    assertTrue(messages.contains(ChatMessage.user("读取六个项目文件")));
+                    assertFalse(messages.stream().anyMatch(m -> "read-1".equals(m.toolCallId())));
+                    assertTrue(messages.stream().anyMatch(m -> "read-6".equals(m.toolCallId())));
+                    return new ChatResponse("读取完成", TokenUsage.unknown());
+                }
+                var call = new ToolCall("read-" + turn, "read_file", "{\"path\":\"note-" + turn + ".txt\"}");
+                if (turn != 6) return new ChatResponse("", List.of(call), TokenUsage.unknown());
+                var budget = new TokenBudget(capabilities().maxContextWindow());
+                int raw = budget.estimateRequestInputTokens(messages, tools);
+                double factor = 0.92 * budget.effectiveInputLimit() / raw;
+                int reported = (int) Math.ceil(raw * (factor - 0.7) / 0.3);
+                return new ChatResponse("", List.of(call), new TokenUsage(reported, 0, true));
+            }
+        };
+        var runner = new BackgroundTaskRunner(() -> client, temp.resolve("home"),
+                new RunLimits(9, Duration.ofSeconds(8)), 2, Duration.ofSeconds(3), "test-secret-key");
+        var result = runner.run(new TaskExecution("compact-background", "读取六个项目文件",
+                temp, new CancellationToken(), text -> {}));
+        assertEquals(TaskStatus.COMPLETED, result.status(), result.error());
+        assertEquals(1, summaries.get());
+        assertEquals(7, turns.get());
     }
 
     @Test void overallTimeoutReachesModelAndIsNotCompleted() throws Exception {

@@ -148,7 +148,8 @@ public final class ChatBootstrap implements ChatRunner {
                     loadSkillTool,
                     revertTurnTool));
             DefaultToolExecutor executor = new DefaultToolExecutor(
-                    registry, new ToolSchemaValidator(mapper), new ToolResultBudget(ToolResultBudget.DEFAULT_MAX_CHARS, mapper),
+                    registry, new ToolSchemaValidator(mapper),
+                    ToolResultBudget.forProject(mapper, projectDirectory, text -> SecretRedactor.redact(text, config.apiKey())),
                     mapper, System::nanoTime, pathGuard, hitlHandler, auditLog, browserGuard);
 
             LayeredPromptAssembler promptAssembler = new LayeredPromptAssembler();

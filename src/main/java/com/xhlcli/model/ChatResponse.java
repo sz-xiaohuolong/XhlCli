@@ -3,7 +3,8 @@ package com.xhlcli.model;
 import java.util.List;
 import java.util.Objects;
 
-public record ChatResponse(String content, List<ToolCall> toolCalls, TokenUsage usage, String reasoningContent) {
+public record ChatResponse(String content, List<ToolCall> toolCalls, TokenUsage usage, String reasoningContent,
+                           boolean complete) {
     public ChatResponse {
         reasoningContent = reasoningContent == null ? "" : reasoningContent;
         Objects.requireNonNull(content, "content");
@@ -12,6 +13,10 @@ public record ChatResponse(String content, List<ToolCall> toolCalls, TokenUsage 
         if (content.isBlank() && toolCalls.isEmpty()) {
             throw new IllegalArgumentException("Responses must contain text or tool calls");
         }
+    }
+
+    public ChatResponse(String content, List<ToolCall> toolCalls, TokenUsage usage, String reasoningContent) {
+        this(content, toolCalls, usage, reasoningContent, true);
     }
 
     public ChatResponse(String content, List<ToolCall> toolCalls, TokenUsage usage) {

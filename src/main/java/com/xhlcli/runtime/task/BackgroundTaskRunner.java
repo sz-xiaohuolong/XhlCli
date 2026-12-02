@@ -8,6 +8,7 @@ import com.xhlcli.context.ContextAssembler;
 import com.xhlcli.context.TokenBudget;
 import com.xhlcli.hitl.*;
 import com.xhlcli.llm.*;
+import com.xhlcli.memory.ConversationHistoryCompactor;
 import com.xhlcli.memory.MemoryManager;
 import com.xhlcli.model.*;
 import com.xhlcli.policy.*;
@@ -59,7 +60,8 @@ public final class BackgroundTaskRunner implements ManagedTaskRunner {
                 new EchoTool(), new CurrentTimeTool(Clock.systemUTC()),
                 new WebSearchTool(), new WebFetchTool(), new LoadSkillTool(skills)));
         DefaultToolExecutor delegate = new DefaultToolExecutor(registry, new ToolSchemaValidator(mapper),
-                new ToolResultBudget(ToolResultBudget.DEFAULT_MAX_CHARS, mapper), mapper, System::nanoTime,
+                ToolResultBudget.forProject(mapper, workspace, text -> SecretRedactor.redact(text, apiKey)),
+                mapper, System::nanoTime,
                 new PathGuard(workspace), new BackgroundApproval(), new AuditLog(userHome.resolve(".xhlcli/audit")));
         ProgressOutput progress = new ProgressOutput(execution);
         try (var scheduler = new ScheduledTimeoutScheduler();
@@ -69,6 +71,7 @@ public final class BackgroundTaskRunner implements ManagedTaskRunner {
                     text -> SecretRedactor.redact(text, apiKey), () -> new StreamingSecretRedactor(apiKey));
             agent.setProjectDirectory(workspace);
             agent.setContextAssembler(new ContextAssembler(new TokenBudget(client.capabilities().maxContextWindow())));
+            agent.setCompactor(new ConversationHistoryCompactor(client));
             MemoryManager memory = new MemoryManager(userHome.resolve(".xhlcli/memory"), workspace.resolve(".xhlcli/memory"));
             var memorySnapshot = List.copyOf(memory.loadAll());
             agent.setMemorySupplier(() -> memorySnapshot);
@@ -76,6 +79,9 @@ public final class BackgroundTaskRunner implements ManagedTaskRunner {
             RunResult result = agent.run(execution.prompt(), progress::accept, execution.cancellation());
             progress.flush();
             TaskOutcome outcome = TaskOutcome.from(result);
+            if (result.reason().equals("CONTEXT_BUDGET")) {
+                return new TaskOutcome(TaskStatus.FAILED, "", "后台任务上下文超过估算预算，请缩小任务范围后重新提交");
+            }
             if (executor.denied() && outcome.status() == TaskStatus.COMPLETED) {
                 return new TaskOutcome(TaskStatus.FAILED, "", "后台只读任务请求了需审批的操作，请改在前台执行");
             }
@@ -99,7 +105,7 @@ public final class BackgroundTaskRunner implements ManagedTaskRunner {
         return assembler.assembleSystemPrompt();
     }
 
-    /** 后台不另发摘要请求；每轮使用同一个执行取消令牌，并在调用前校验估算预算。 */
+    /** 后台主请求和摘要请求都在发送前检查取消状态和估算预算。 */
     private static final class BoundedClient implements LlmClient {
         private final LlmClient delegate;
         private BoundedClient(LlmClient delegate) { this.delegate = delegate; }
@@ -110,14 +116,10 @@ public final class BackgroundTaskRunner implements ManagedTaskRunner {
                                               StreamListener listener, CancellationToken token) throws LlmException {
             if (token.isCancelled()) throw new LlmException(LlmErrorType.CANCELLED, "后台任务已取消", false, false);
             int window = capabilities().maxContextWindow();
-            long estimate = TokenBudget.estimateTokens(messages);
-            for (ToolDefinition tool : tools) {
-                estimate += TokenBudget.estimateTokens(tool.name()) + TokenBudget.estimateTokens(tool.description())
-                        + TokenBudget.estimateTokens(tool.parameters().toString()) + 16;
-            }
+            long estimate = (long) TokenBudget.estimateTokens(messages) + TokenBudget.estimateToolSchemaTokens(tools);
             if (estimate + Math.min(2000, window / 4) > window) {
                 throw new LlmException(LlmErrorType.INVALID_CONFIGURATION,
-                        "后台任务上下文超过估算预算，请缩小任务范围后重新提交；后台暂不自动摘要", false, false);
+                        "后台任务上下文超过估算预算，请缩小任务范围后重新提交", false, false);
             }
             return delegate.stream(messages, tools, listener, token);
         }

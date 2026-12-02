@@ -55,6 +55,7 @@ public class OllamaClientTest {
         );
 
         assertEquals("Let me check.", res.content());
+        assertTrue(res.complete());
         assertEquals(List.of("Let me ", "check."), deltas);
         assertEquals(1, res.toolCalls().size());
         assertEquals("list_dir", res.toolCalls().get(0).name());
@@ -64,6 +65,19 @@ public class OllamaClientTest {
         RecordedRequest req = server.takeRequest();
         assertEquals("/api/chat", req.getPath());
         assertNull(req.getHeader("Authorization")); // No key required for Ollama
+    }
+
+    @Test
+    void reportsPartialTextWithoutDoneAsIncomplete() throws Exception {
+        server.enqueue(new MockResponse().setHeader("Content-Type", "application/x-ndjson")
+                .setBody("""
+                        {"message":{"role":"assistant","content":"只收到部分文本"},"done":false}
+                        """));
+        try (var client = new OllamaClient("qwen2.5-coder", server.url("/").uri(), DiagnosticSink.NO_OP)) {
+            var result = client.stream(List.of(ChatMessage.user("生成摘要")), delta -> {}, new CancellationToken());
+            assertEquals("只收到部分文本", result.content());
+            assertFalse(result.complete());
+        }
     }
 
     @Test
