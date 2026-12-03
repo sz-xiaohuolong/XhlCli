@@ -215,6 +215,7 @@ public final class DefaultToolExecutor implements ToolExecutor {
             long startedAt, String callId, String toolName, ToolResultStatus status, String summary,
             com.fasterxml.jackson.databind.JsonNode data, String continueHint) {
         long elapsedMillis = elapsedMillis(startedAt);
+        // 预算层需要完整结果来归档，调用前不裁剪 summary 或 data。
         ToolResult result = new ToolResult(
                 callId, toolName, status, summary, data, elapsedMillis, false, 0, continueHint);
         return resultBudget.apply(result);

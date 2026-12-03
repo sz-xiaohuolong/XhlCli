@@ -1,7 +1,8 @@
 package com.xhlcli.desktop;
 
-import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.node.*;
 import com.xhlcli.hitl.*;
 import com.xhlcli.agent.PlanExecuteAgent;
@@ -17,6 +18,9 @@ import java.util.function.Consumer;
 /** 桌面命令入口：状态修改串行化，Agent 在独立任务中运行，取消和审批可随时到达。 */
 public final class DesktopService implements AutoCloseable {
     private static final int MAX_PLAN_FEEDBACK_CHARS = 32_000;
+    // 旧多模态历史含 Jackson 写出的派生 image 标记，读取时允许该类额外字段。
+    private static final ObjectReader HISTORY_READER = DesktopJson.MAPPER.readerForListOf(ChatMessage.class)
+            .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final Path home;
     private final DesktopStore store;
     private final DesktopConfig config;
@@ -89,6 +93,7 @@ public final class DesktopService implements AutoCloseable {
         String effort=ReasoningOptions.validate(model,p.path("reasoningEffort").asText("default"));
         var item=store.state.withArray("sessions").addObject();item.put("id",DesktopStore.id());item.put("projectId",project.path("id").asText());
         item.put("path",workspace.toString());item.put("title","新聊天");item.put("model",model);item.put("updatedAt",Instant.now().toString());
+        saveCalibration(item, model, 1.0);
         item.put("approvalMode",approvalMode);item.put("reasoningEffort",effort);
         item.put("pinned",false);item.put("archived",false);item.putArray("history");item.putArray("turns");store.save();return item.deepCopy();
     }
@@ -98,25 +103,35 @@ public final class DesktopService implements AutoCloseable {
         if(p.has("approvalMode"))session.put("approvalMode",validateApprovalMode(p.get("approvalMode")));
         if(p.has("title")){String title=p.path("title").asText().strip();if(title.isEmpty()||title.length()>160)throw new IllegalArgumentException("标题需要 1～160 个字符");session.put("title",title);}
         if(p.has("model")){String model=p.path("model").asText();if(model.length()>240||!model.contains(":"))throw new IllegalArgumentException("模型格式无效");session.put("model",model);}
-        if(p.has("model"))session.put("reasoningEffort","default");
+        if(p.has("model")){
+            session.put("reasoningEffort","default");
+            saveCalibration(session, session.path("model").asText(), 1.0);
+        }
         if(p.has("reasoningEffort"))session.put("reasoningEffort",ReasoningOptions.validate(session.path("model").asText(),p.path("reasoningEffort").asText("")));
         if(p.has("pinned"))session.put("pinned",p.path("pinned").asBoolean());
         if(p.has("archived")){if(active.containsKey(session.path("id").asText()))throw new IllegalStateException("请先停止当前任务再归档");session.put("archived",p.path("archived").asBoolean());}
         // 只替换会话设置，保留执行线程持有的轮次和历史节点。
-        var fields=List.of("title","model","pinned","archived","approvalMode","reasoningEffort");
+        var fields=new ArrayList<>(List.of("title","model","pinned","archived","approvalMode","reasoningEffort"));
+        fields.removeIf(field->!p.has(field)&&!(field.equals("reasoningEffort")&&p.has("model")));
+        if(p.has("model"))fields.addAll(List.of("calibrationFactor","calibrationModel"));
         var previous=stored.deepCopy();
-        for(String field:fields)if(p.has(field)||(field.equals("reasoningEffort")&&p.has("model")))stored.set(field,session.get(field));
+        for(String field:fields)stored.set(field,session.get(field));
         try {store.save();}catch(Exception failure){
-            for(String field:fields)if(p.has(field)||(field.equals("reasoningEffort")&&p.has("model"))){if(previous.has(field))stored.set(field,previous.get(field));else stored.remove(field);}
+            for(String field:fields){if(previous.has(field))stored.set(field,previous.get(field));else stored.remove(field);}
             throw failure;
         }
         var current=active.get(session.path("id").asText());
+        if(p.has("model")&&current!=null)current.calibrationInvalidated=true;
         if(p.has("approvalMode")&&"auto".equals(session.path("approvalMode").asText())&&current!=null
                 &&!current.token.isCancelled()&&current.approval!=null&&!current.approval.isDone()) {
             emit(current,"approval.automatic",Map.of("id",current.approvalId,"request",current.approvalRequest));
             current.approval.complete(ApprovalResult.approve());
         }
         var result=stored.deepCopy();result.remove("history");return result;
+    }
+    private static void saveCalibration(ObjectNode session, String model, double factor) {
+        session.put("calibrationModel", model);
+        session.put("calibrationFactor", factor);
     }
     private String validateApprovalMode(JsonNode value) {
         if(!value.isTextual()||!Set.of("on-request","auto").contains(value.asText()))
@@ -179,17 +194,23 @@ public final class DesktopService implements AutoCloseable {
             var resources=resources(running.workspace);
             resources.skills.scanAndReload();
             var command=DesktopCommands.parse(input.content());
-            boolean useAgent=DesktopCommands.requiresAgent(command,resources);
+            boolean clearHistory=command!=null&&command.name().equals("/clear");
+            if(clearHistory&&!command.arguments().isBlank())throw new IllegalArgumentException("用法：/clear");
+            boolean useAgent=!clearHistory&&DesktopCommands.requiresAgent(command,resources);
             if(useAgent) {
                 try {String before=changes.capture(running.turnId,false);synchronized(this){running.turn.put("before",before);store.save();}}
                 catch(Exception failure){emit(running,"notice",Map.of("message","快照不可用："+failure.getMessage()));}
             }
             if(running.token.isCancelled())throw new CancellationException("用户取消");
             List<ChatMessage> history;ObjectNode settings;
-            synchronized(this){history=DesktopJson.MAPPER.convertValue(session.withArray("history"),new TypeReference<List<ChatMessage>>(){});settings=session.deepCopy();}
+            synchronized(this){history=HISTORY_READER.readValue(session.withArray("history"));settings=session.deepCopy();}
             RunResult result;List<ChatMessage> nextHistory;
             com.xhlcli.context.ContextOptimizationReport optimization=null;
-            if(!useAgent) {
+            double calibration=1.0;
+            if(clearHistory) {
+                result=new RunResult(running.turnId,RunStatus.COMPLETED,"已清空聊天上下文。","",0,TokenUsage.unknown());
+                nextHistory=List.of();
+            }else if(!useAgent) {
                 String answer=DesktopCommands.local(command,resources,home,running.workspace,config,settings,history,running.token,target->{
                     synchronized(this){try {
                         updateSession(DesktopJson.MAPPER.createObjectNode().put("sessionId",running.sessionId).put("model",target));
@@ -202,13 +223,24 @@ public final class DesktopService implements AutoCloseable {
             }else try(var adapter=new DesktopAgent(running.workspace,home,model,config,new ApprovalBridge(running),(type,value)->emit(running,type,value),resources,running.turn.path("reasoningEffort").asText("default"),
                     (goal,plan)->reviewPlan(running,goal,plan))) {
                 adapter.agent.restoreHistory(history);
+                adapter.restoreCalibration(model, settings.path("calibrationModel").asText(),
+                        settings.path("calibrationFactor").asDouble(1.0));
                 RunEventSink sink=event->emit(running,event.getClass().getSimpleName(),event);
                 result=command==null?adapter.agent.runMessage(input,sink,running.token):adapter.runCommand(command,sink,running.token);
                 nextHistory=adapter.agent.history();
                 optimization=adapter.agent.lastContextOptimization();
+                calibration=adapter.agent.calibrationFactor();
             }
             synchronized(this) {
-                session.set("history",config.redactNode(DesktopJson.MAPPER.valueToTree(nextHistory),running.workspace));
+                if(!clearHistory||!running.token.isCancelled()) {
+                    session.set("history",config.redactNode(DesktopJson.MAPPER.valueToTree(nextHistory),running.workspace));
+                }
+                if(clearHistory&&!running.token.isCancelled()) {
+                    saveCalibration(session, session.path("model").asText(), 1.0);
+                    session.remove("contextOptimization");
+                }else if(useAgent&&!running.calibrationInvalidated&&model.equals(session.path("model").asText())) {
+                    saveCalibration(session, model, calibration);
+                }
                 if(optimization!=null)session.set("contextOptimization",DesktopJson.MAPPER.valueToTree(optimization));
                 running.turn.put("status",running.token.isCancelled()?"canceled":result.status().name().toLowerCase(Locale.ROOT));
                 running.turn.put("answer",config.redact(result.finalAnswer(),running.workspace));running.turn.put("error",config.redact(result.reason(),running.workspace));
@@ -351,6 +383,7 @@ public final class DesktopService implements AutoCloseable {
         @Override public void setEnabled(boolean enabled){if(!enabled)throw new IllegalArgumentException("桌面端保持审批开启");}
     }
     private static final class ActiveTurn {
+        boolean calibrationInvalidated;
         final String sessionId,turnId;final Path workspace;final ObjectNode turn;final CancellationToken token=new CancellationToken();
         CompletableFuture<ApprovalResult> approval;ApprovalRequest approvalRequest;String approvalId;long lastSave;
         CompletableFuture<PlanExecuteAgent.PlanReviewDecision> planReview;String planId;

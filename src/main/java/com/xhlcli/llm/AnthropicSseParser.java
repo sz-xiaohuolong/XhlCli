@@ -165,7 +165,7 @@ final class AnthropicSseParser {
         try {
             return new ChatResponse(content.toString(), toolCalls.values().stream()
                     .map(AnthropicToolCallBuilder::build)
-                    .toList(), usage);
+                    .toList(), usage, "", done);
         } catch (IllegalStateException failure) {
             throw invalid("The provider returned an incomplete tool call.", hasPartialResponse(content, toolCalls), failure);
         }

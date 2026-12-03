@@ -15,6 +15,54 @@ class DesktopServiceTest {
     ObjectNode params(String... values) {
         var p=DesktopJson.MAPPER.createObjectNode();for(int i=0;i<values.length;i+=2)p.put(values[i],values[i+1]);return p;
     }
+
+    @Test void calibrationSurvivesRestartAndResetsOnModelUseAndClear() throws Exception {
+        try(var server=new MockWebServer()) {
+            server.start();
+            server.enqueue(responseWithUsage("已记录校准", 9000));
+            server.enqueue(response("沿用校准"));
+            server.enqueue(responseWithUsage("新模型重新校准", 9000));
+            Path home=temp.resolve("home"),project=Files.createDirectory(temp.resolve("project"));
+            var env=Map.of("DEEPSEEK_API_KEY","fake-deepseek","DEEPSEEK_BASE_URL",server.url("/").toString(),
+                    "OPENAI_API_KEY","fake-openai","OPENAI_BASE_URL",server.url("/").toString());
+            var events=new LinkedBlockingQueue<ObjectNode>();
+            String id;
+            double firstFactor;
+            try(var service=new DesktopService(home,env,events::add)) {
+                String projectId=service.handle("project.add",params("path",project.toString())).path("id").asText();
+                id=service.handle("session.create",params("projectId",projectId,"model","deepseek:deepseek-chat")).path("id").asText();
+                service.handle("turn.start",params("sessionId",id,"input","检查校准"));
+                assertEquals("completed",await(events,"turn.finished").at("/data/status").asText());
+                var state=service.handle("state",params()).at("/sessions/0");
+                firstFactor=state.path("calibrationFactor").asDouble();
+                assertTrue(firstFactor>1.0);
+                assertEquals("deepseek:deepseek-chat",state.path("calibrationModel").asText());
+            }
+            try(var service=new DesktopService(home,env,events::add)) {
+                service.handle("turn.start",params("sessionId",id,"input","继续检查"));
+                assertEquals("completed",await(events,"turn.finished").at("/data/status").asText());
+                assertEquals(firstFactor,service.handle("state",params()).at("/sessions/0/calibrationFactor").asDouble());
+
+                service.handle("turn.start",params("sessionId",id,"input","/model use openai:gpt-4o"));
+                assertEquals("completed",await(events,"turn.finished").at("/data/status").asText());
+                var switched=service.handle("state",params()).at("/sessions/0");
+                assertEquals("openai:gpt-4o",switched.path("calibrationModel").asText());
+                assertEquals(1.0,switched.path("calibrationFactor").asDouble());
+
+                service.handle("turn.start",params("sessionId",id,"input","检查新模型"));
+                assertEquals("completed",await(events,"turn.finished").at("/data/status").asText());
+                assertTrue(service.handle("state",params()).at("/sessions/0/calibrationFactor").asDouble()>1.0);
+
+                service.handle("turn.start",params("sessionId",id,"input","/clear"));
+                assertEquals("completed",await(events,"turn.finished").at("/data/status").asText());
+                var stored=DesktopJson.MAPPER.readTree(home.resolve(".xhlcli/desktop/state.json").toFile()).at("/sessions/0");
+                assertEquals("openai:gpt-4o",stored.path("calibrationModel").asText());
+                assertEquals(1.0,stored.path("calibrationFactor").asDouble());
+                assertTrue(stored.path("history").isEmpty());
+                assertEquals(3,server.getRequestCount());
+            }
+        }
+    }
     @Test void approvalModeIsValidatedPersistedAndIsolated() throws Exception {
         Path home=temp.resolve("home"),project=Files.createDirectory(temp.resolve("project"));
         String id;
@@ -207,10 +255,12 @@ class DesktopServiceTest {
     @Test void onlyExplicitImageAttachmentsProduceImagePayloads() throws Exception {
         try(var server=new MockWebServer()) {
             server.start();server.enqueue(response("文本检查完成"));server.enqueue(response("图片检查完成"));
+            server.enqueue(response("继续完成"));
             var events=new LinkedBlockingQueue<ObjectNode>();Path project=Files.createDirectory(temp.resolve("project"));
+            Path home=temp.resolve("home");
             Path image=temp.resolve("outside.png");javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",image.toFile());
             Path file=project.resolve("notes.txt");Files.writeString(file,"保留原文 @image:<"+image+"> 和 @clipboard");
-            try(var service=new DesktopService(temp.resolve("home"),Map.of("OPENAI_API_KEY","fake","OPENAI_BASE_URL",server.url("/").toString()),events::add)) {
+            try(var service=new DesktopService(home,Map.of("OPENAI_API_KEY","fake","OPENAI_BASE_URL",server.url("/").toString()),events::add)) {
                 var projectId=service.handle("project.add",params("path",project.toString())).path("id").asText();
                 var sessionId=service.handle("session.create",params("projectId",projectId,"model","openai:gpt-4o")).path("id").asText();
                 var p=params("sessionId",sessionId,"input","读取附件");p.putArray("attachments").addObject().put("path",file.toString()).put("type","file");
@@ -219,6 +269,13 @@ class DesktopServiceTest {
                 p.putArray("attachments").addObject().put("path",image.toString()).put("type","image");
                 service.handle("turn.start",p);assertEquals("completed",await(events,"turn.finished").path("data").path("status").asText());
                 assertTrue(server.takeRequest(5,TimeUnit.SECONDS).getBody().readUtf8().contains("data:image/"));
+                service.handle("turn.start",params("sessionId",sessionId,"input","继续检查"));
+                var continued=await(events,"turn.finished").path("data");
+                assertEquals("completed",continued.path("status").asText(),continued.path("error").asText());
+                assertFalse(server.takeRequest(5,TimeUnit.SECONDS).getBody().readUtf8().contains("data:image/"));
+                var history=DesktopJson.MAPPER.readTree(home.resolve(".xhlcli/desktop/state.json").toFile()).at("/sessions/0/history");
+                assertTrue(history.toString().contains("历史图片附件已省略"));
+                assertFalse(history.toString().contains("image/png"));
                 service.handle("session.update",params("sessionId",sessionId,"model","deepseek:deepseek-chat"));
                 assertThrows(Exception.class,()->service.handle("turn.start",p));
             }
@@ -256,5 +313,14 @@ class DesktopServiceTest {
         for(String chunk:chunks)s.append("data: {\"choices\":[{\"delta\":{\"content\":\"").append(chunk).append("\"},\"finish_reason\":null}]}\n\n");
         s.append("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
         return new MockResponse().setHeader("Content-Type","text/event-stream").setBody(s.toString());
+    }
+
+    private MockResponse responseWithUsage(String text, int inputTokens) throws Exception {
+        String content=DesktopJson.MAPPER.writeValueAsString(Map.of("choices",List.of(
+                Map.of("delta",Map.of("content",text),"finish_reason","stop"))));
+        String usage=DesktopJson.MAPPER.writeValueAsString(Map.of("choices",List.of(),
+                "usage",Map.of("prompt_tokens",inputTokens,"completion_tokens",8)));
+        return new MockResponse().setHeader("Content-Type","text/event-stream")
+                .setBody("data: "+content+"\n\ndata: "+usage+"\n\ndata: [DONE]\n\n");
     }
 }

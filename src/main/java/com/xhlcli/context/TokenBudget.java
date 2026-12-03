@@ -1,6 +1,7 @@
 package com.xhlcli.context;
 
 import com.xhlcli.model.ChatMessage;
+import com.xhlcli.model.TokenUsage;
 import com.xhlcli.model.ToolCall;
 import com.xhlcli.model.ToolDefinition;
 
@@ -15,6 +16,7 @@ public class TokenBudget {
     private volatile int reservedForResponse;
     private volatile int reservedForSystem;
     private volatile int reservedForTools;
+    private volatile double calibrationFactor = 1.0;
 
     public TokenBudget(int contextWindow, int reservedForResponse, int reservedForSystem, int reservedForTools) {
         this.contextWindow = contextWindow;
@@ -27,7 +29,7 @@ public class TokenBudget {
         this(contextWindow, 2000, 500, 1000);
     }
 
-    public void updateContextWindow(int newContextWindow) {
+    public synchronized void updateContextWindow(int newContextWindow) {
         if (newContextWindow <= 0) {
             throw new IllegalArgumentException("newContextWindow must be positive: " + newContextWindow);
         }
@@ -41,6 +43,7 @@ public class TokenBudget {
             this.reservedForSystem = 500;
             this.reservedForTools = 1000;
         }
+        resetCalibration();
     }
 
     public int getContextWindow() {
@@ -57,12 +60,69 @@ public class TokenBudget {
 
     /** 实际消息已包含系统规则；不再用固定预留量代替实际系统/工具开销。 */
     public int remainingInputTokens(List<ChatMessage> messages, List<ToolDefinition> tools) {
-        long remaining = (long) contextWindow - reservedForResponse - estimateTokens(messages);
+        long remaining = (long) contextWindow - reservedForResponse - estimateTokens(messages) - toolSchemaTokens(tools);
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, remaining));
+    }
+
+    public int remainingCalibratedInputTokens(List<ChatMessage> messages, List<ToolDefinition> tools) {
+        return effectiveInputLimit() - estimateCalibratedRequestInputTokens(messages, tools);
+    }
+
+    public int remainingHardBudget(List<ChatMessage> messages, List<ToolDefinition> tools) {
+        return Math.min(remainingInputTokens(messages, tools), remainingCalibratedInputTokens(messages, tools));
+    }
+
+    public synchronized void recordActualUsage(int estimatedInputTokens, TokenUsage actualUsage) {
+        if (actualUsage == null || !actualUsage.known() || actualUsage.inputTokens() <= 0 || estimatedInputTokens <= 0) {
+            return;
+        }
+        double observedRatio = actualUsage.inputTokens() / (double) estimatedInputTokens;
+        calibrationFactor = Math.clamp(0.7 * calibrationFactor + 0.3 * observedRatio, 0.5, 2.5);
+    }
+
+    public double calibrationFactor() {
+        return calibrationFactor;
+    }
+
+    public synchronized void resetCalibration() {
+        calibrationFactor = 1.0;
+    }
+
+    public synchronized void restoreCalibration(double factor) {
+        calibrationFactor = Double.isNaN(factor) ? 1.0 : Math.clamp(factor, 0.5, 2.5);
+    }
+
+    public int effectiveInputLimit() {
+        return Math.max(1, contextWindow - reservedForResponse);
+    }
+
+    public int estimateRequestInputTokens(List<ChatMessage> messages, List<ToolDefinition> tools) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) estimateTokens(messages) + toolSchemaTokens(tools));
+    }
+
+    public int estimateCalibratedRequestInputTokens(List<ChatMessage> messages, List<ToolDefinition> tools) {
+        return (int) Math.ceil(estimateRequestInputTokens(messages, tools) * calibrationFactor);
+    }
+
+    public double usageRatio(List<ChatMessage> messages, List<ToolDefinition> tools) {
+        return estimateCalibratedRequestInputTokens(messages, tools) / (double) effectiveInputLimit();
+    }
+
+    public int tokenThresholdForRatio(double ratio) {
+        return Math.max(0, (int) Math.floor(effectiveInputLimit() * ratio));
+    }
+
+    public static int estimateToolSchemaTokens(List<ToolDefinition> tools) {
+        return (int) Math.min(Integer.MAX_VALUE, toolSchemaTokens(tools));
+    }
+
+    private static long toolSchemaTokens(List<ToolDefinition> tools) {
+        long tokens = 0;
         for (ToolDefinition tool : tools) {
-            remaining -= (long) estimateTokens(tool.name()) + estimateTokens(tool.description())
+            tokens += (long) estimateTokens(tool.name()) + estimateTokens(tool.description())
                     + estimateTokens(tool.parameters().toString()) + 16;
         }
-        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, remaining));
+        return tokens;
     }
 
     public static final int ESTIMATED_IMAGE_TOKENS = 1000;

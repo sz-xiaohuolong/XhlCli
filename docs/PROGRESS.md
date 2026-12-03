@@ -1,6 +1,12 @@
 # XhlCLI 项目全局进度 (Progress)
 
-## 当前任务：多 Agent 最小化评估与三组同模型对照（2026-11-30）
+## 当前任务：混合分层上下文压缩（2026-12-02）
+
+已完成 P0/P1/P2 混合分层上下文压缩改造，已推送至独立分支 `feat/hybrid-context-compaction` 待 PR 合入 `main`。范围涵盖 `TokenBudget` EMA 校准与统一预算口径、`ContextCompactionPolicy` / `ContextCompactionReport`、`ConversationTurnGrouper` 原子迭代组切分、`ToolObservationFolder`（零 LLM 语义失效优先折叠 + 入口脱敏原子归档）、`ToolResultBudget` 截断前归档、`ConversationHistoryCompactor` 分批滚动摘要与流式不完整/失败回滚、`ReactAgent` 统一主路径与历史图片剥离、`ChatLoop` `/compact` 与 `/context` 修复、`BackgroundTaskRunner` 补齐以及 `DesktopService` 跨轮校准持久化。需求：[PRD](prd/hybrid-context-compaction.md)（`FROZEN`）；方案：[Spec](specs/2026-12-02-hybrid-context-compaction-design.md)（`IMPLEMENTED`）；计划：[Plan](plans/2026-12-02-hybrid-context-compaction.md)（`COMPLETED`）；验收与人工步骤：[验收记录](engineering/hybrid-context-compaction-verification.md)。
+
+验证事实：在最终代码上运行全量 `./mvnw -q test` 807 项（0 失败、0 错误，1 项既有 `HeadroomLiveTest` 因缺少外部服务环境变量跳过）；`./mvnw -q package -DskipTests` 构建 `target/xhlcli-1.0.1.jar` 成功；独立 `codex exec review` 捕获的 3 项 P1 与 5 项 P2 问题经 1 轮修复与新增回归测试全部关闭。真实收费模型多轮对照、外部 Headroom 实服务及真机 Electron GUI 尚未覆盖。
+
+## 前次任务：多 Agent 最小化评估与三组同模型对照（2026-11-30）
 
 已完成 `TeamRunMetrics`、`SubAgent` / `TeamOrchestrator` 分角色 Token 与耗时汇总、可配置 `workerPoolSize` 及 `com.xhlcli.team.eval` + `scripts/team_minimal_eval.py` 6 题三组同模型对照评测框架（`REACT_SINGLE` / `TEAM_SERIAL_1W` / `TEAM_PARALLEL_2W`）。需求：[PRD](prd/multi-agent-minimal-evaluation.md)（`FROZEN`）；方案：[Spec](specs/2026-11-30-multi-agent-minimal-evaluation-design.md)（`IMPLEMENTED`）；计划：[Plan](plans/2026-11-30-multi-agent-minimal-evaluation.md)（`COMPLETED`）；实测与人工验收步骤：[验收报告](engineering/multi-agent-minimal-evaluation-verification.md)。
 

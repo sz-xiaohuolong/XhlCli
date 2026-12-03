@@ -283,7 +283,7 @@ public final class OllamaClient implements LlmClient {
         TokenUsage usage = usageKnown
                 ? new TokenUsage(inputTokens, outputTokens, true)
                 : TokenUsage.unknown();
-        return new ChatResponse(content.toString(), toolCalls, usage);
+        return new ChatResponse(content.toString(), toolCalls, usage, "", done);
     }
 
     private boolean hasPartialResponse(StringBuilder content, List<ToolCall> toolCalls) {

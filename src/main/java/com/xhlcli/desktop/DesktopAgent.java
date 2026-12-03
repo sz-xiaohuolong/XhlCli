@@ -50,7 +50,8 @@ final class DesktopAgent implements AutoCloseable {
                 new ApplyPatchTool(paths),new GitDiffTool(paths),new ExecuteCommandTool(paths),new GlobFilesTool(paths),
                 new GrepCodeTool(paths),new SearchCodeTool(paths),new EchoTool(),new CurrentTimeTool(Clock.systemUTC()),
                 new WebSearchTool(),new WebFetchTool(),new LoadSkillTool(skills)));
-        var delegate=new DefaultToolExecutor(registry,new ToolSchemaValidator(mapper),new ToolResultBudget(ToolResultBudget.DEFAULT_MAX_CHARS,mapper),
+        var delegate=new DefaultToolExecutor(registry,new ToolSchemaValidator(mapper),
+                ToolResultBudget.forProject(mapper,workspace,text->config.redact(text,workspace)),
                 mapper,System::nanoTime,new PathGuard(workspace),approvals,new AuditLog(home.resolve(".xhlcli/audit")));
         executor=(call,token)->{
             detail.accept("tool.call",call);
@@ -82,6 +83,10 @@ final class DesktopAgent implements AutoCloseable {
         agent.setConcurrencyLimits(limits.agentSettings().maxConcurrency(),limits.agentSettings().toolTimeout());
         } catch(Exception failure) { close(); throw failure; }
     }
+    void restoreCalibration(String model, String calibrationModel, double factor) {
+        if(model.equals(calibrationModel))agent.restoreCalibration(factor);
+    }
+
     RunResult runCommand(DesktopCommands.Parsed command,RunEventSink events,CancellationToken token) throws Exception {
         String name=command.name(),goal=command.arguments();
         if(!name.equals("/plan")&&!name.equals("/team")) {

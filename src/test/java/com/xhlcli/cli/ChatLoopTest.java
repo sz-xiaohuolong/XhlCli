@@ -37,6 +37,60 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChatLoopTest {
     @Test
+    void compactPreservesSessionAndContextShowsWatermarksCalibrationAndReport() {
+        var budget = new com.xhlcli.context.TokenBudget(16000);
+        budget.recordActualUsage(100, new TokenUsage(200, 0, true));
+        try (var scheduler = new com.xhlcli.agent.ScheduledTimeoutScheduler()) {
+            com.xhlcli.llm.LlmClient summaryClient = (m, t, l, c) ->
+                    new com.xhlcli.model.ChatResponse("前面的需求已验证", TokenUsage.unknown());
+            var agent = new com.xhlcli.agent.ReactAgent(ChatMessage.system("当前规则"), summaryClient,
+                    (call, token) -> { throw new AssertionError("压缩不执行工具"); }, List.of(),
+                    new com.xhlcli.agent.RunLimits(4, Duration.ofSeconds(10)), scheduler,
+                    new com.fasterxml.jackson.databind.ObjectMapper(), java.time.Clock.systemUTC(), () -> "compact");
+            agent.setContextAssembler(new com.xhlcli.context.ContextAssembler(budget));
+            agent.setCompactor(new com.xhlcli.memory.ConversationHistoryCompactor(summaryClient));
+            for (int i = 0; i < 4; i++) {
+                agent.recordExternalTurn("需求 " + i, "早期工作记录".repeat(140));
+            }
+            var latest = agent.history().getLast();
+
+            Harness harness = new Harness(new ListInput(List.of("/context", "/compact", "/context", "/exit")), agent);
+            assertEquals(0, harness.loop.run());
+            assertEquals(7, agent.history().size());
+            assertTrue(agent.history().get(1).content().contains("前面的需求已验证"));
+            assertEquals(latest, agent.history().getLast());
+            assertTrue(harness.out().contains("校准系数 1.300"));
+            assertTrue(harness.out().contains("总请求估算"));
+            assertTrue(harness.out().contains("压缩触发水位 80%，目标水位 50%"));
+            assertTrue(harness.out().contains("估算 Token"));
+            assertTrue(harness.out().contains("折叠 0 条"));
+            assertTrue(harness.out().contains("摘要 3 组"));
+            assertTrue(harness.out().contains("尚无压缩记录"));
+            assertTrue(harness.out().contains("已生成历史摘要"));
+        }
+    }
+
+    @Test
+    void modelUseResetsCompactionCalibrationAndUpdatesContextWindow() {
+        var budget = new com.xhlcli.context.TokenBudget(16000);
+        budget.recordActualUsage(100, new TokenUsage(200, 0, true));
+        try (var scheduler = new com.xhlcli.agent.ScheduledTimeoutScheduler()) {
+            var agent = new com.xhlcli.agent.ReactAgent(ChatMessage.system("规则"),
+                    (messages, tools, listener, token) -> { throw new AssertionError("切换模型无需连接"); },
+                    (call, token) -> { throw new AssertionError("切换模型无需工具"); }, List.of(),
+                    new com.xhlcli.agent.RunLimits(4, Duration.ofSeconds(10)), scheduler,
+                    new com.fasterxml.jackson.databind.ObjectMapper(), java.time.Clock.systemUTC(), () -> "model-switch");
+            agent.setContextAssembler(new com.xhlcli.context.ContextAssembler(budget));
+            var harness = new Harness(new ListInput(List.of("/model use qwen", "/context", "/exit")), agent);
+            harness.loop.setProviderRegistry(new com.xhlcli.llm.LlmProviderRegistry(Map.of()));
+            assertEquals(0, harness.loop.run());
+            assertEquals(32768, budget.getContextWindow());
+            assertEquals(1.0, budget.calibrationFactor());
+            assertTrue(harness.out().contains("校准系数 1.000"));
+        }
+    }
+
+    @Test
     void contextShowsHeadroomAttemptAndClearRemovesIt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         try (var server = new okhttp3.mockwebserver.MockWebServer();

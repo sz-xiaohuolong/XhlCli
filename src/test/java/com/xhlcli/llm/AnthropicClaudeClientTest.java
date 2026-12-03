@@ -78,6 +78,7 @@ public class AnthropicClaudeClientTest {
                 "claude-key", "claude-3-5-sonnet-20241022", server.url("/").uri(), DiagnosticSink.NO_OP)) {
             ChatResponse res = client.stream(conversation, List.of(toolDef), delta -> {}, new CancellationToken());
             assertEquals("File content received.", res.content());
+            assertTrue(res.complete());
         }
 
         RecordedRequest request = server.takeRequest();

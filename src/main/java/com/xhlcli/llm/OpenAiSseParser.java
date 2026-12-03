@@ -114,7 +114,7 @@ final class OpenAiSseParser {
         try {
             return new ChatResponse(content.toString(), toolCalls.values().stream()
                     .map(ToolCallBuilder::build)
-                    .toList(), usage, reasoning.toString());
+                    .toList(), usage, reasoning.toString(), true);
         } catch (IllegalStateException failure) {
             throw invalid("The provider returned an incomplete tool call.", hasPartialResponse(content, toolCalls), failure);
         }
