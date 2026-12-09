@@ -25,6 +25,24 @@ public final class ChatLoop {
     private com.xhlcli.memory.ConversationHistoryCompactor compactor;
     private com.xhlcli.tool.local.search.GrepCodeTool grepCodeTool;
     private java.nio.file.Path projectDirectory;
+    private com.xhlcli.trace.TraceStore traceStore;
+    private com.xhlcli.trace.TraceRecorder traceRecorder = com.xhlcli.trace.TraceRecorder.NO_OP;
+    public void setTraceStore(com.xhlcli.trace.TraceStore store) {
+        traceStore = store; traceRecorder = new com.xhlcli.trace.DefaultTraceRecorder(store);
+        if (agent instanceof ReactAgent react) react.setTraceRecorder(traceRecorder);
+        if (planAgent != null) planAgent.setTraceRecorder(traceRecorder);
+        if (teamOrchestrator != null) teamOrchestrator.setTraceRecorder(traceRecorder);
+    }
+    private void handleTrace(String input) {
+        if (traceStore == null) { renderer.printMessage("当前会话未配置执行轨迹。"); return; }
+        try { renderer.printMessage(com.xhlcli.trace.TraceCommands.execute(traceStore, projectDirectory,
+                input.strip().replaceFirst("^/[^\\s]+\\s*", ""))); }
+        catch (Exception failure) { renderer.printMessage("轨迹查询失败：" + failure.getMessage()); }
+    }
+    private void traceHint(com.xhlcli.model.RunResult result) {
+        if (result.status() == com.xhlcli.model.RunStatus.FAILED || result.status() == com.xhlcli.model.RunStatus.LIMIT_REACHED)
+            renderer.printMessage("提示：输入 /trace 查看本次执行轨迹");
+    }
     private com.xhlcli.agent.PlanExecuteAgent planAgent;
     private com.xhlcli.team.TeamOrchestrator teamOrchestrator;
     private com.xhlcli.config.TeamMode teamMode;
@@ -41,9 +59,14 @@ public final class ChatLoop {
     public void setContextAssembler(com.xhlcli.context.ContextAssembler assembler) { this.contextAssembler = assembler; }
     public void setCompactor(com.xhlcli.memory.ConversationHistoryCompactor compactor) { this.compactor = compactor; }
     public void setGrepCodeTool(com.xhlcli.tool.local.search.GrepCodeTool grepCodeTool) { this.grepCodeTool = grepCodeTool; }
-    public void setProjectDirectory(java.nio.file.Path projectDirectory) { this.projectDirectory = projectDirectory; }
-    public void setPlanAgent(com.xhlcli.agent.PlanExecuteAgent planAgent) { this.planAgent = planAgent; }
-    public void setTeamOrchestrator(com.xhlcli.team.TeamOrchestrator teamOrchestrator) { this.teamOrchestrator = teamOrchestrator; }
+    public void setProjectDirectory(java.nio.file.Path projectDirectory) {
+        this.projectDirectory = projectDirectory;
+        if (agent instanceof ReactAgent react) react.setProjectDirectory(projectDirectory);
+        if (planAgent != null) planAgent.setProjectDirectory(projectDirectory);
+        if (teamOrchestrator != null) teamOrchestrator.setProjectDirectory(projectDirectory);
+    }
+    public void setPlanAgent(com.xhlcli.agent.PlanExecuteAgent planAgent) { this.planAgent = planAgent; if (planAgent != null) { planAgent.setTraceRecorder(traceRecorder); if (projectDirectory != null) planAgent.setProjectDirectory(projectDirectory); } }
+    public void setTeamOrchestrator(com.xhlcli.team.TeamOrchestrator teamOrchestrator) { this.teamOrchestrator = teamOrchestrator; if (teamOrchestrator != null) { teamOrchestrator.setTraceRecorder(traceRecorder); if (projectDirectory != null) teamOrchestrator.setProjectDirectory(projectDirectory); } }
     public void setLlmClient(com.xhlcli.llm.LlmClient client) { this.currentClient = client; }
     public void setProviderRegistry(com.xhlcli.llm.LlmProviderRegistry registry) { this.providerRegistry = registry; }
     public void setDiagnostics(com.xhlcli.llm.DiagnosticSink diagnostics) { this.diagnostics = diagnostics; }
@@ -363,7 +386,7 @@ public final class ChatLoop {
             snapshotService.snapshotBeforeTurn(turnId, summary);
         }
         try {
-            planAgent.run(goal, renderer::accept, token);
+            traceHint(planAgent.run(goal, renderer::accept, token));
         } finally {
             if (snapshotService != null) {
                 snapshotService.snapshotAfterTurnAsync(turnId, summary);
@@ -1109,6 +1132,7 @@ public final class ChatLoop {
                 case PROMPT -> handlePrompt(input);
                 case SNAPSHOT -> handleSnapshot(input);
                 case RESTORE -> handleRestore(input);
+                case TRACE -> handleTrace(input);
                 case TASK -> handleTask(input);
                 case UNKNOWN -> handleSkillInvocation(input);
                 case USER_MESSAGE -> sendTurn(input);
@@ -1171,13 +1195,14 @@ public final class ChatLoop {
             if (snapshotService != null) snapshotService.snapshotBeforeTurn(turnId, summary);
             if (useTeam) {
                 var result = teamOrchestrator.runWithContext(input, context, renderer::accept, token);
+                traceHint(result);
                 if (agent instanceof com.xhlcli.agent.ReactAgent react) {
                     react.recordExternalTurn(input, "[Team " + result.status() + "]\n" + result.finalAnswer());
                 }
                 if (result.status() == com.xhlcli.model.RunStatus.CANCELED)
                     renderer.printMessage("团队任务已取消，已有修改保留。");
             } else {
-                agent.run(input, renderer::accept, token);
+                traceHint(agent.run(input, renderer::accept, token));
             }
         } finally {
             if (snapshotService != null && turnId != null) snapshotService.snapshotAfterTurnAsync(turnId, summary);

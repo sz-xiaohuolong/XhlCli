@@ -1,5 +1,7 @@
 package com.xhlcli.team;
 
+import com.xhlcli.trace.*;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.agent.AgentRunner;
@@ -78,6 +80,8 @@ public class TeamOrchestrator implements AgentRunner {
         }
     }
 
+    private TraceRecorder traceRecorder = TraceRecorder.NO_OP;
+    public void setTraceRecorder(TraceRecorder recorder) { traceRecorder = recorder == null ? TraceRecorder.NO_OP : recorder; }
     private volatile LlmClient llmClient;
     private final ToolExecutor toolExecutor;
     private volatile List<ToolDefinition> toolDefinitions;
@@ -190,15 +194,18 @@ public class TeamOrchestrator implements AgentRunner {
             return new RunResult("team_busy", RunStatus.FAILED, "已有团队任务正在执行。", "TEAM_BUSY", 0, TokenUsage.unknown());
         }
         try {
-            return executeRun(input, context, events, cancellationToken);
+            String runId = "team_run_" + UUID.randomUUID();
+            try (var trace = TraceExecution.start(traceRecorder, runId, "TEAM", llmClient.modelName(), projectDirectory, input)) {
+                RunResult result = executeRun(input, context, events, cancellationToken, runId);
+                trace.finish(result); return result;
+            }
         } finally {
             running.set(false);
         }
     }
 
-    private RunResult executeRun(String input, String context, RunEventSink events, CancellationToken cancellationToken) {
+    private RunResult executeRun(String input, String context, RunEventSink events, CancellationToken cancellationToken, String runId) {
         if (cancellationToken == null) cancellationToken = new CancellationToken();
-        String runId = "team_run_" + UUID.randomUUID();
         RunState state = new RunState(input, context);
         state.baseline = toolExecutor == null ? null : TeamWorkspaceSnapshot.capture(projectDirectory, cancellationToken);
 
@@ -480,27 +487,30 @@ public class TeamOrchestrator implements AgentRunner {
             buffers.put(step.id(), baos);
             PrintStream stepOut = new PrintStream(baos, true, StandardCharsets.UTF_8);
 
+            var traceSnapshot = TraceContext.capture();
             futures.add(executor.submit(() -> {
-                SubAgent worker = null;
-                // 每个并发步骤分配专用的临时审查者，避免并发上下文竞争
-                SubAgent localReviewer = new SubAgent("reviewer-" + step.id(), TeamRole.REVIEWER, llmClient, null, List.of());
-                try {
-                    worker = workerPool.take(); // 排他借用 Worker
-                    runStep(step, steps, worker, localReviewer, stepOut, cancellationToken, state);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    updateStep(steps, step.id(), step.withFailure("并行执行被中断", null));
-                    stepOut.println("❌ 步骤 [" + step.id() + "] 被中断\n");
-                } catch (Exception e) {
-                    log.log(Level.SEVERE, "Parallel step " + step.id() + " failed", e);
-                    updateStep(steps, step.id(), step.withFailure("并行执行异常: " + e.getMessage(), null));
-                    stepOut.println("❌ 步骤 [" + step.id() + "] 并行执行异常：" + e.getMessage() + "\n");
-                } finally {
-                    if (worker != null) {
-                        worker.clearHistory();
-                        workerPool.offer(worker); // 归还 Worker 池
+                try (var traceScope = TraceContext.restore(traceSnapshot)) {
+                    SubAgent worker = null;
+                    // 每个并发步骤分配专用的临时审查者，避免并发上下文竞争
+                    SubAgent localReviewer = new SubAgent("reviewer-" + step.id(), TeamRole.REVIEWER, llmClient, null, List.of());
+                    try {
+                        worker = workerPool.take(); // 排他借用 Worker
+                        runStep(step, steps, worker, localReviewer, stepOut, cancellationToken, state);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        updateStep(steps, step.id(), step.withFailure("并行执行被中断", null));
+                        stepOut.println("❌ 步骤 [" + step.id() + "] 被中断\n");
+                    } catch (Exception e) {
+                        log.log(Level.SEVERE, "Parallel step " + step.id() + " failed", e);
+                        updateStep(steps, step.id(), step.withFailure("并行执行异常: " + e.getMessage(), null));
+                        stepOut.println("❌ 步骤 [" + step.id() + "] 并行执行异常：" + e.getMessage() + "\n");
+                    } finally {
+                        if (worker != null) {
+                            worker.clearHistory();
+                            workerPool.offer(worker); // 归还 Worker 池
+                        }
+                        stepOut.flush();
                     }
-                    stepOut.flush();
                 }
             }));
         }

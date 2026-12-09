@@ -75,6 +75,11 @@ public final class BoundedParallelExecutor implements AutoCloseable {
         Objects.requireNonNull(taskHandler, "taskHandler");
         Objects.requireNonNull(toolTimeout, "toolTimeout");
 
+        var traceSnapshot = com.xhlcli.trace.TraceContext.capture();
+        Function<IndexedToolCall, ToolResult> originalHandler = taskHandler;
+        Function<IndexedToolCall, ToolResult> tracedHandler = call -> {
+            try (var scope = com.xhlcli.trace.TraceContext.restore(traceSnapshot)) { return originalHandler.apply(call); }
+        };
         List<IndexedToolCall> calls = batch.calls();
         if (calls.isEmpty()) {
             return Collections.emptyList();
@@ -98,7 +103,7 @@ public final class BoundedParallelExecutor implements AutoCloseable {
                 }
                 long start = System.currentTimeMillis();
                 try {
-                    ToolResult res = executeWithTimeout(call, taskHandler, toolTimeout, cancellationToken);
+                    ToolResult res = executeWithTimeout(call, tracedHandler, toolTimeout, cancellationToken);
                     results.add(res != null ? res : failureResult(call.call(), ToolResultStatus.EXECUTION_ERROR, "Tool returned null result", 0));
                 } catch (Exception e) {
                     long elapsed = Math.max(0, System.currentTimeMillis() - start);
@@ -125,7 +130,7 @@ public final class BoundedParallelExecutor implements AutoCloseable {
                     return cancelledResult(call, "Cancelled before execution");
                 }
                 try {
-                    return taskHandler.apply(indexedCall);
+                    return tracedHandler.apply(indexedCall);
                 } catch (Throwable t) {
                     long elapsed = Math.max(0, System.currentTimeMillis() - startTime);
                     return failureResult(call, ToolResultStatus.EXECUTION_ERROR,

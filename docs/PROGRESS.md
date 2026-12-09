@@ -1,6 +1,12 @@
 # XhlCLI 项目全局进度 (Progress)
 
-## 当前任务：混合分层上下文压缩（2026-12-02）
+## 当前任务：Agent 执行轨迹与 `/trace` 可观测性（2026-12-08）
+
+已完成本地优先的 Agent 执行轨迹子系统（`com.xhlcli.trace`）、引擎全链路采集（`ReactAgent`、`PlanExecuteAgent`、`TeamOrchestrator`、`DefaultToolExecutor`、`AuditLog`）、CLI `/trace` 四级渐进钻取命令族、桌面端私有 RPC（`traces.list/get/step/export`）与 React 轨迹检查面板（`desktop/src/trace-panel.jsx`）。需求：[PRD](prd/agent-trace-observability.md)（`FROZEN`）；方案：[Spec](specs/2026-12-08-agent-trace-observability-design.md)（`IMPLEMENTED`）；计划：[Plan](plans/2026-12-08-agent-trace-observability.md)（`COMPLETED`）；验收与人工步骤：[验收说明](engineering/agent-trace-observability-verification.md)。
+
+验证事实：Trace 专项 25 项（0 失败/0 错误）、全量 `./mvnw -q test` 832 项（0 失败/0 错误，仅既有 `HeadroomLiveTest` 1 项跳过）、`./mvnw -q package -DskipTests` 与 `cd desktop && npm test && npm run build`（31 项全通过）均已通过；独立 `codex exec review --uncommitted` 捕获的 1 项 P1（嵌套 JSON 脱敏绕过）与 3 项 P2（超时状态覆盖、并行子 Agent `nextReaction` 隔离、超 100 条消息尾部保留）均已修复并补齐回归测试。真实收费模型与真机 Electron GUI 交互待人工验收。
+
+## 前次任务：混合分层上下文压缩（2026-12-02）
 
 已完成 P0/P1/P2 混合分层上下文压缩改造，已推送至独立分支 `feat/hybrid-context-compaction` 待 PR 合入 `main`。范围涵盖 `TokenBudget` EMA 校准与统一预算口径、`ContextCompactionPolicy` / `ContextCompactionReport`、`ConversationTurnGrouper` 原子迭代组切分、`ToolObservationFolder`（零 LLM 语义失效优先折叠 + 入口脱敏原子归档）、`ToolResultBudget` 截断前归档、`ConversationHistoryCompactor` 分批滚动摘要与流式不完整/失败回滚、`ReactAgent` 统一主路径与历史图片剥离、`ChatLoop` `/compact` 与 `/context` 修复、`BackgroundTaskRunner` 补齐以及 `DesktopService` 跨轮校准持久化。需求：[PRD](prd/hybrid-context-compaction.md)（`FROZEN`）；方案：[Spec](specs/2026-12-02-hybrid-context-compaction-design.md)（`IMPLEMENTED`）；计划：[Plan](plans/2026-12-02-hybrid-context-compaction.md)（`COMPLETED`）；验收与人工步骤：[验收记录](engineering/hybrid-context-compaction-verification.md)。
 

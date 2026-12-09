@@ -37,6 +37,8 @@ final class DesktopAgent implements AutoCloseable {
     private final MemoryManager memory;
     private final Path workspace;
     private final BiConsumer<String,Object> detail;
+    private com.xhlcli.trace.TraceRecorder traceRecorder = com.xhlcli.trace.TraceRecorder.NO_OP;
+    void setTraceRecorder(com.xhlcli.trace.TraceRecorder recorder) { traceRecorder = recorder; agent.setTraceRecorder(recorder); }
     DesktopAgent(Path workspace, Path home, String model, DesktopConfig config, HitlHandler approvals,
                  BiConsumer<String,Object> detail,DesktopWorkspace resources,String reasoningEffort,
                  PlanExecuteAgent.PlanReviewHandler planReview) throws Exception {
@@ -114,10 +116,11 @@ final class DesktopAgent implements AutoCloseable {
                 var plan=new PlanExecuteAgent(client,executor,registry.definitions(),planner,null,planReview,output);
                 // 桌面按顺序执行计划步骤，保持审批与工具记录可追溯。
                 plan.setMaxConcurrency(1);
+                plan.setProjectDirectory(workspace); plan.setTraceRecorder(traceRecorder);
                 result=plan.run(goal,events,token);
             }else {
                 var team=new com.xhlcli.team.TeamOrchestrator(client,executor,registry.definitions(),memory,output);
-                team.setProjectDirectory(workspace);
+                team.setProjectDirectory(workspace); team.setTraceRecorder(traceRecorder);
                 result=team.runWithContext(goal,context,events,token);
             }
         }

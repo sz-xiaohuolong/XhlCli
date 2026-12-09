@@ -2,7 +2,7 @@ import React from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {PlanReview} from './plan-review.jsx';
-import {ShieldCheck,FileText,LoaderCircle,Check,AlertCircle,Terminal,ChevronRight,Files,Copy} from 'lucide-react';
+import {ShieldCheck,FileText,LoaderCircle,Check,AlertCircle,Terminal,ChevronRight,Files,Copy,Activity} from 'lucide-react';
 export {PlanReview};
 const api=window.xhl;
 const running=turn=>['running','approval','plan_review','canceling'].includes(turn?.status);
@@ -27,7 +27,7 @@ export function timeline(turn){
   }
   return items;
 }
-export function Turn({turn,session,onChanges,onApproval,onPlan,notify}){
+export function Turn({turn,session,onChanges,onTrace,onApproval,onPlan,notify}){
   const resolved=new Set((turn.events||[]).filter(event=>event.type==='approval.resolved').map(event=>event.data.id));
   const approval=(turn.events||[]).findLast(event=>event.type==='approval.request'&&!resolved.has(event.data.id));
   const planResolutions=new Map((turn.events||[]).filter(event=>event.type==='plan.resolved').map(event=>[event.data.id,event.data]));
@@ -46,7 +46,7 @@ export function Turn({turn,session,onChanges,onApproval,onPlan,notify}){
       {(turn.events||[]).some(event=>event.type==='approval.automatic')&&<p className="notice">帮我审批已自动批准 {(turn.events||[]).filter(event=>event.type==='approval.automatic').length} 次工具操作</p>}
       {(turn.events||[]).filter(event=>event.type==='notice').map((event,index)=><p className="notice" key={index}>{event.data.message}</p>)}
       {turn.before&&turn.after&&turn.changeCount!==0&&<div className="change-card"><div className="change-symbol"><Files size={22}/></div><div><strong>{turn.undone?'本轮改动已撤销':'本轮文件改动'}</strong><p>查看差异并检查工作成果</p></div><button onClick={()=>onChanges(turn)}><span>查看变更</span><ChevronRight size={15}/></button></div>}
-      {!running(turn)&&<div className="message-actions"><IconButton icon={Copy} label="复制回答" onClick={()=>{api.copyText(turn.answer||timeline(turn).filter(x=>x.type==='text').map(x=>x.text).join('\n')).then(()=>notify('已复制回答')).catch(()=>notify('复制失败'));}}/><time>{new Date(turn.finishedAt||turn.startedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</time></div>}
+      {!running(turn)&&<div className="message-actions"><IconButton icon={Copy} label="复制回答" onClick={()=>{api.copyText(turn.answer||timeline(turn).filter(x=>x.type==='text').map(x=>x.text).join('\n')).then(()=>notify('已复制回答')).catch(()=>notify('复制失败'));}}/>{onTrace&&<button type="button" className={'trace-turn-btn'+(['failed','limit_reached'].includes(turn.status)?' alert':'')} onClick={()=>onTrace(turn)} aria-label="查看本轮执行轨迹"><Activity size={13}/><span>{['failed','limit_reached'].includes(turn.status)?'查看失败轨迹':'查看轨迹'}</span></button>}<time>{new Date(turn.finishedAt||turn.startedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</time></div>}
     </div>
   </article>;
 }

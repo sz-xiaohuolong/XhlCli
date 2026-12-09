@@ -1,5 +1,7 @@
 package com.xhlcli.plan;
 
+import com.xhlcli.trace.*;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.llm.CancellationToken;
@@ -91,6 +93,9 @@ public class Planner {
     }
 
     public ExecutionPlan createPlan(String goal, CancellationToken cancellationToken) throws IOException {
+        return TraceExecution.subagentIo("Planner", cancellationToken, () -> createPlanInternal(goal, cancellationToken));
+    }
+    private ExecutionPlan createPlanInternal(String goal, CancellationToken cancellationToken) throws IOException {
         out.println("📋 正在规划任务: " + goal + "\n");
 
         if (isSimpleGoal(goal)) {
@@ -116,7 +121,7 @@ public class Planner {
         };
 
         try {
-            ChatResponse response = llmClient.stream(messages, listener, cancellationToken);
+            ChatResponse response = TraceExecution.stream(llmClient, messages, listener, cancellationToken);
             String planJson = response.content();
             if (planJson == null || planJson.isBlank()) {
                 planJson = streamedContent.toString();

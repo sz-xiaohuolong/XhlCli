@@ -76,6 +76,7 @@ public final class DefaultToolExecutor implements ToolExecutor {
     @Override
     public ToolResult execute(ToolCall call, CancellationToken cancellationToken) {
         long startedAt = nanoTime.getAsLong();
+        com.xhlcli.trace.TraceContext.approval("none", "");
         String callId = call == null || call.id() == null ? "" : call.id();
         String toolName = call == null || call.name() == null ? "" : call.name();
         String argsJson = call == null || call.argumentsJson() == null ? "{}" : call.argumentsJson();
@@ -115,7 +116,9 @@ public final class DefaultToolExecutor implements ToolExecutor {
             com.xhlcli.browser.BrowserCheckResult browserCheck = browserGuard != null ? browserGuard.check(toolName, argsJson, false) : null;
             boolean browserForceApproval = browserCheck != null && browserCheck.requiresPerCallApproval();
             boolean needsApproval = ApprovalPolicy.requiresApproval(toolName) || browserForceApproval;
-            if (hitlHandler != null && hitlHandler.isEnabled() && needsApproval) {
+            boolean approvedByHitl = hitlHandler != null && hitlHandler.isEnabled() && needsApproval;
+            if (approvedByHitl) {
+                com.xhlcli.trace.TraceContext.approval("hitl", "");
                 if (browserForceApproval || !hitlHandler.isApprovedAllByTool(toolName)) {
                     ApprovalRequest request = ApprovalRequest.of(toolName, argsJson);
                     ApprovalResult approval = hitlHandler.requestApproval(request);
@@ -158,8 +161,11 @@ public final class DefaultToolExecutor implements ToolExecutor {
             }
 
             // 4. 执行工具
+            var activeTrace = com.xhlcli.trace.TraceContext.current();
+            if (activeTrace != null) activeTrace.approval().argumentsJson = argsJson;
             ToolOutput output = tool.execute(parsedArguments, cancellationToken);
-            recordAudit(AuditLog.AuditEntry.allow(toolName, argsJson, elapsedMillis(startedAt)));
+            recordAudit(approvedByHitl ? AuditLog.AuditEntry.allowByHitl(toolName, argsJson, elapsedMillis(startedAt))
+                    : AuditLog.AuditEntry.allow(toolName, argsJson, elapsedMillis(startedAt)));
             if (browserGuard != null) {
                 browserGuard.applyAfterExecution(toolName, argsJson, output.summary());
             }
@@ -202,6 +208,14 @@ public final class DefaultToolExecutor implements ToolExecutor {
     }
 
     private void recordAudit(AuditLog.AuditEntry entry) {
+        var trace = com.xhlcli.trace.TraceContext.current();
+        if (trace != null && "auto".equals(trace.approval().approver) && AuditLog.APPROVER_HITL.equals(entry.approver()))
+            entry = new AuditLog.AuditEntry(entry.timestamp(), entry.tool(), entry.args(), entry.outcome(), entry.reason(), "auto", entry.durationMs());
+        if (!AuditLog.APPROVER_NONE.equals(entry.approver()) || trace == null || "none".equals(trace.approval().approver))
+            com.xhlcli.trace.TraceContext.approval(entry.approver(), entry.reason() == null ? "" : entry.reason());
+        if (trace != null) {
+            entry = entry.withTrace(trace.runId(), trace.spanId());
+        }
         if (auditLog != null) {
             auditLog.record(entry);
         }
@@ -218,6 +232,8 @@ public final class DefaultToolExecutor implements ToolExecutor {
         // 预算层需要完整结果来归档，调用前不裁剪 summary 或 data。
         ToolResult result = new ToolResult(
                 callId, toolName, status, summary, data, elapsedMillis, false, 0, continueHint);
+        var trace = com.xhlcli.trace.TraceContext.current();
+        if (trace != null) trace.approval().rawOutput = result.observationJson(mapper);
         return resultBudget.apply(result);
     }
 

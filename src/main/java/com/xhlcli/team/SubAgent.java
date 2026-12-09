@@ -1,5 +1,7 @@
 package com.xhlcli.team;
 
+import com.xhlcli.trace.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.llm.CancellationToken;
 import com.xhlcli.llm.LlmClient;
@@ -144,6 +146,9 @@ public class SubAgent {
      * 执行具体任务，支持将流式输出写入指定 PrintStream（如独立内存缓冲流）。
      */
     public synchronized TeamMessage execute(TeamMessage task, PrintStream out, CancellationToken cancellationToken) {
+        return TraceExecution.subagent(name + " / " + role, cancellationToken, () -> executeInternal(task, out, cancellationToken));
+    }
+    private TeamMessage executeInternal(TeamMessage task, PrintStream out, CancellationToken cancellationToken) {
         executionMetrics = TeamRunMetrics.RoleMetrics.empty();
         llmNanos = 0;
         if (out == null) {
@@ -194,7 +199,7 @@ public class SubAgent {
                             return TeamMessage.error(name, role, "任务已被取消");
                         }
                         finalOut.println("🔧 [" + name + "] 调用工具: " + tc.name());
-                        ToolResult toolResult = toolExecutor.execute(tc, cancellationToken);
+                        ToolResult toolResult = TraceExecution.executeTool(toolExecutor, tc, cancellationToken);
                         if (toolResult.status() != com.xhlcli.model.ToolResultStatus.SUCCESS) toolFailure = true;
                         String record = tc.name() + " " + toolResult.status() + ": "
                                 + TeamRouter.bounded(toolResult.summary(), 1500) + "\n";
@@ -235,7 +240,7 @@ public class SubAgent {
         long started = System.nanoTime();
         TokenUsage usage = TokenUsage.unknown();
         try {
-            ChatResponse response = llmClient.stream(conversationHistory, toolDefinitions, listener, token);
+            ChatResponse response = TraceExecution.stream(llmClient, conversationHistory, toolDefinitions, listener, token);
             usage = response.usage();
             return response;
         } finally {

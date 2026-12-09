@@ -17,6 +17,7 @@ final class DesktopCommands {
     record Entry(String command,String description,String usage,boolean requiresModel) {}
     record Parsed(String name,String arguments) {}
     private static final List<Entry> ENTRIES=List.of(
+        new Entry("/trace", "查看最近一次执行轨迹", "/trace [list|show|step|export]", false),
         new Entry("/help","查看桌面命令","/help",false),
         new Entry("/plan","生成计划，确认后执行","/plan <任务目标>",true),
         new Entry("/team","启动规划、执行与审查团队","/team <任务目标>",true),
@@ -53,10 +54,21 @@ final class DesktopCommands {
     }
     static String local(Parsed command,DesktopWorkspace resources,Path home,Path workspace,DesktopConfig config,
                         ObjectNode session,List<ChatMessage> history,CancellationToken token,java.util.function.Consumer<String> selectModel) throws Exception {
+        return local(command, resources, home, workspace, config, session, history, token, selectModel, null);
+    }
+    static String local(Parsed command,DesktopWorkspace resources,Path home,Path workspace,DesktopConfig config,
+                        ObjectNode session,List<ChatMessage> history,CancellationToken token,java.util.function.Consumer<String> selectModel,
+                        com.xhlcli.trace.TraceStore traces) throws Exception {
         if(token.isCancelled())throw new java.util.concurrent.CancellationException("任务已停止");
         String arg=command.arguments();String[] parts=arg.split("\\s+",2);String sub=parts[0].toLowerCase(Locale.ROOT),rest=parts.length>1?parts[1]:"";
         var memory=new MemoryManager(home.resolve(".xhlcli/memory"),workspace.resolve(".xhlcli/memory"));
         return switch(command.name()) {
+            case "/trace" -> {
+                if (traces != null) yield com.xhlcli.trace.TraceCommands.execute(traces, workspace, arg);
+                try (var temporary = new com.xhlcli.trace.TraceStore(home.resolve(".xhlcli/traces"), text -> config.redact(text, workspace))) {
+                    yield com.xhlcli.trace.TraceCommands.execute(temporary, workspace, arg);
+                }
+            }
             case "/help" -> "可用桌面命令：\n\n"+ENTRIES.stream().map(e->"- `"+e.usage()+"`："+e.description()).collect(Collectors.joining("\n"))+"\n\n输入 `/技能名 任务描述` 可直接调用已启用技能。MCP 启停在本次应用运行期间对同一项目生效；技能开关沿用桌面技能设置。";
             case "/plan","/team" -> "用法："+command.name()+" <任务目标>";
             case "/mcp" -> mcp(resources,sub,rest,token);

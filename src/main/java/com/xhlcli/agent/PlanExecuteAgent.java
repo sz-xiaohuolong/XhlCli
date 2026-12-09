@@ -1,5 +1,7 @@
 package com.xhlcli.agent;
 
+import com.xhlcli.trace.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.cli.PlanReviewInputParser;
 import com.xhlcli.llm.CancellationToken;
@@ -24,6 +26,10 @@ import java.util.stream.Collectors;
  */
 public class PlanExecuteAgent implements AgentRunner {
     private static final int MAX_TASK_ITERATIONS = 5;
+    private TraceRecorder traceRecorder = TraceRecorder.NO_OP;
+    private java.nio.file.Path projectDirectory = java.nio.file.Path.of(".").toAbsolutePath().normalize();
+    public void setTraceRecorder(TraceRecorder recorder) { traceRecorder = recorder == null ? TraceRecorder.NO_OP : recorder; }
+    public void setProjectDirectory(java.nio.file.Path path) { projectDirectory = path; }
 
     public interface PlanReviewHandler {
         PlanReviewDecision review(String goal, ExecutionPlan plan);
@@ -160,6 +166,18 @@ public class PlanExecuteAgent implements AgentRunner {
     @Override
     public RunResult run(String input, RunEventSink events, CancellationToken cancellationToken) {
         String runId = "plan_run_" + UUID.randomUUID();
+        try (var trace = TraceExecution.start(traceRecorder, runId, "PLAN", llmClient == null ? "unknown" : llmClient.modelName(), projectDirectory, input)) {
+            var span = trace.span("PLAN", "计划执行");
+            RunResult result;
+            try (var scope = span.scope()) {
+                result = executeRun(input, events, cancellationToken, runId);
+                span.end(result.status() == RunStatus.CANCELED ? "CANCELED" : result.status() == RunStatus.COMPLETED ? "OK" : "ERROR",
+                        -1, result.usage(), result.reason(), null);
+            }
+            trace.finish(result); return result;
+        }
+    }
+    private RunResult executeRun(String input, RunEventSink events, CancellationToken cancellationToken, String runId) {
         if (input == null || input.isBlank()) {
             return new RunResult(runId, RunStatus.COMPLETED, "", "Empty input", 0, TokenUsage.unknown());
         }
@@ -382,11 +400,14 @@ public class PlanExecuteAgent implements AgentRunner {
                 buffers.put(task.getId(), baos);
                 PrintStream taskOut = new PrintStream(baos, true, StandardCharsets.UTF_8);
 
+                var traceSnapshot = TraceContext.capture();
                 futures.add(executor.submit(() -> {
-                    try {
-                        return TaskExecutionResult.success(task, executeTask(plan.getGoal(), plan, task, taskOut, cancellationToken));
-                    } catch (Exception e) {
-                        return TaskExecutionResult.failure(task, e);
+                    try (var traceScope = TraceContext.restore(traceSnapshot)) {
+                        try {
+                            return TaskExecutionResult.success(task, executeTask(plan.getGoal(), plan, task, taskOut, cancellationToken));
+                        } catch (Exception e) {
+                            return TaskExecutionResult.failure(task, e);
+                        }
                     }
                 }));
             }
@@ -421,6 +442,11 @@ public class PlanExecuteAgent implements AgentRunner {
 
     private String executeTask(String goal, ExecutionPlan plan, Task task,
                                PrintStream taskOut, CancellationToken cancellationToken) throws IOException {
+        return TraceExecution.subagentIo(task.getId() + " " + task.getDescription(), cancellationToken,
+                () -> executeTaskInternal(goal, plan, task, taskOut, cancellationToken));
+    }
+    private String executeTaskInternal(String goal, ExecutionPlan plan, Task task,
+                               PrintStream taskOut, CancellationToken cancellationToken) throws IOException {
         if (llmClient == null) {
             return "已执行任务 [" + task.getId() + "]: " + task.getDescription();
         }
@@ -453,7 +479,7 @@ public class PlanExecuteAgent implements AgentRunner {
 
             StringBuilder streamedChunk = new StringBuilder();
             try {
-                ChatResponse response = llmClient.stream(messages, toolDefinitions, delta -> {
+                ChatResponse response = TraceExecution.stream(llmClient, messages, toolDefinitions, delta -> {
                     if (delta != null) {
                         streamedChunk.append(delta);
                         taskOut.print(delta);
@@ -480,7 +506,7 @@ public class PlanExecuteAgent implements AgentRunner {
                         return "⏹️ 已取消任务 [" + task.getId() + "]。";
                     }
                     if (toolExecutor != null) {
-                        ToolResult toolResult = toolExecutor.execute(call, cancellationToken);
+                        ToolResult toolResult = TraceExecution.executeTool(toolExecutor, call, cancellationToken);
                         String observation = toolResult.observationJson(mapper);
                         messages.add(ChatMessage.tool(call.id(), observation));
                     } else {

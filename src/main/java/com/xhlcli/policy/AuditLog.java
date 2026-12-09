@@ -133,8 +133,16 @@ public class AuditLog {
             String outcome,
             String reason,
             String approver,
-            long durationMs
+            long durationMs,
+            String runId,
+            String spanId
     ) {
+        public AuditEntry(String timestamp, String tool, String args, String outcome, String reason, String approver, long durationMs) {
+            this(timestamp, tool, args, outcome, reason, approver, durationMs, null, null);
+        }
+        public AuditEntry withTrace(String runId, String spanId) {
+            return new AuditEntry(timestamp, tool, args, outcome, reason, approver, durationMs, runId, spanId);
+        }
         public static AuditEntry allow(String tool, String args, long durationMs) {
             return new AuditEntry(Instant.now().toString(), tool, truncate(args),
                     OUTCOME_ALLOW, null, APPROVER_NONE, durationMs);

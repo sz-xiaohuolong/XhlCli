@@ -1,5 +1,7 @@
 package com.xhlcli.agent;
 
+import com.xhlcli.trace.*;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.llm.CancellationToken;
 import com.xhlcli.llm.LlmClient;
@@ -83,6 +85,10 @@ public final class ReactAgent implements AgentRunner {
     private volatile ContextCompactionPolicy compactionPolicy = ContextCompactionPolicy.defaults();
     private volatile ContextCompactionReport lastCompactionReport;
     private String pinnedGoal = "";
+    private TraceRecorder traceRecorder = TraceRecorder.NO_OP;
+    private volatile String lastRunId;
+    public void setTraceRecorder(TraceRecorder recorder) { traceRecorder = recorder == null ? TraceRecorder.NO_OP : recorder; }
+    public String lastRunId() { return lastRunId; }
 
     public synchronized void setProjectDirectory(java.nio.file.Path projectDirectory) {
         this.projectDirectory = projectDirectory != null ? projectDirectory : java.nio.file.Path.of(".").toAbsolutePath().normalize();
@@ -253,7 +259,8 @@ public final class ReactAgent implements AgentRunner {
             throw new IllegalArgumentException("systemMessage must have the SYSTEM role");
         }
         this.client = Objects.requireNonNull(client, "client");
-        this.executor = Objects.requireNonNull(executor, "executor");
+        ToolExecutor rawExecutor = Objects.requireNonNull(executor, "executor");
+        this.executor = (call, token) -> TraceExecution.executeTool(rawExecutor, call, token);
         this.toolDefinitions = List.copyOf(Objects.requireNonNull(toolDefinitions, "toolDefinitions"));
         this.limits = Objects.requireNonNull(limits, "limits");
         this.timeoutScheduler = Objects.requireNonNull(timeoutScheduler, "timeoutScheduler");
@@ -280,10 +287,19 @@ public final class ReactAgent implements AgentRunner {
     }
 
     private RunResult runInternal(String input, ChatMessage prepared, RunEventSink events, CancellationToken userCancellation) {
+        RunIdResolution resolution = resolveRunId();
+        lastRunId = resolution.runId();
+        try (var trace = TraceExecution.start(traceRecorder, lastRunId, "REACT", client.modelName(), projectDirectory, input)) {
+            RunResult result = executeInternal(input, prepared, events, userCancellation, resolution);
+            trace.finish(result); return result;
+        }
+    }
+
+    private RunResult executeInternal(String input, ChatMessage prepared, RunEventSink events,
+                                     CancellationToken userCancellation, RunIdResolution runIdResolution) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(events, "events");
         Objects.requireNonNull(userCancellation, "userCancellation");
-        RunIdResolution runIdResolution = resolveRunId();
         String runId = runIdResolution.runId();
         RunLifecycle lifecycle = new RunLifecycle();
         EventSequencer sequencer = new EventSequencer(
@@ -403,7 +419,23 @@ public final class ReactAgent implements AgentRunner {
                         RunResult stoppedBeforeSend = finishIfStopped(lifecycle, sequencer, runId, gate, iterations, usage);
                         if (stoppedBeforeSend != null) return stoppedBeforeSend;
                     }
-                    response = client.stream(toSend, requestTools, delta -> {
+                    var activeTrace = TraceExecution.current();
+                    if (activeTrace != null) {
+                        var requestMessages = toSend;
+                        activeTrace.contextMetadata(() -> {
+                            var data = TraceExecution.payload();
+                            if (budget != null) {
+                                data.put("estimatedTokens", budget.estimateCalibratedRequestInputTokens(requestMessages, requestTools));
+                                data.put("usageRatio", budget.usageRatio(requestMessages, requestTools));
+                                data.put("calibrationFactor", budget.calibrationFactor());
+                            }
+                            data.put("recalledMemoryCount", lastMemoryRecall == null ? (activeMemories == null ? 0 : activeMemories.size()) : lastMemoryRecall.selected().size());
+                            data.put("compactionStatus", lastCompactionReport == null ? "NOT_NEEDED" : lastCompactionReport.status().name());
+                            data.put("compactionDetail", lastCompactionReport == null ? "" : lastCompactionReport.detail());
+                            return data;
+                        });
+                    }
+                    response = TraceExecution.stream(client, toSend, requestTools, delta -> {
                         if (!delta.isEmpty() && gate.stopReason() == StopReason.NONE) {
                             lifecycle.requireActive();
                             sequencer.emitTextDelta(modelIteration, delta);
@@ -515,6 +547,8 @@ public final class ReactAgent implements AgentRunner {
                                 operationCancellation
                         );
 
+                        for (int index = 0; index < batchResults.size(); index++)
+                            TraceExecution.recordToolOutcome(batch.calls().get(index).call(), batchResults.get(index));
                         RunResult stoppedAfterBatch = finishIfStopped(
                                 lifecycle, sequencer, runId, gate, iterations, usage);
                         if (stoppedAfterBatch != null) {

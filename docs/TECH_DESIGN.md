@@ -83,6 +83,12 @@ Team 最终结果经 `ReactAgent.recordExternalTurn()` 写入进程内对话，�
 
 `com.xhlcli.team.eval` 包与 `scripts/team_minimal_eval.py` 提供最小化 6 题客观评测集（`MinimalEvalSuite`，含微型 Java 沙箱编译运行校验 `EvalJavaCheck`），在隔离临时目录中对同一模型执行 `REACT_SINGLE`、`TEAM_SERIAL_1W`、`TEAM_PARALLEL_2W` 三组对照，输出脱敏的 `report.json` 与 `summary.md`。真实 `deepseek-flash` 对照数据与人工验收步骤见[验收报告](engineering/multi-agent-minimal-evaluation-verification.md)。
 
+## 2.1.2 Agent 执行轨迹与 `/trace` 可观测性（2026-12-08）
+
+新增 `com.xhlcli.trace` 包实现本地优先的执行轨迹子系统：`TraceStore` 采用双轨存储——SQLite 索引库（`~/.xhlcli/traces/index.db`，`WAL` 模式，`trace_runs` / `trace_spans` 表）支撑列表与时间线毫秒级查询，单次运行 JSONL 正文文件（`~/.xhlcli/traces/runs/<runId>.jsonl`，POSIX `0600`，单字段 64KB 截断）支撑单步原文懒加载；所有写入经单线程守护写队列 `xhlcli-trace-writer` 异步落盘，读查询与退出前通过 `awaitFlush()` 排空，写盘异常降级告警不阻断主循环，默认保留 14 天 / 200 条记录。所有字段落盘与导出前均通过 `SecretRedactor` + `TraceStore.redactStructured`（递归解析嵌套与转义 JSON 凭据、图片 Base64）双重脱敏；超过 100 条消息的上下文摘要保留开头系统提示、中间省略标记与尾部当前轮最新消息。
+
+`TraceExecution` 与 `TraceContext`（支持并发线程池显式 `Snapshot` 捕获恢复）接入 `ReactAgent`、`PlanExecuteAgent`、`TeamOrchestrator`、`DefaultToolExecutor` 与 `AuditLog`（`AuditEntry` 新增可选 `runId` / `spanId` 并向后兼容 7 参构造与旧日志），覆盖 `CONTEXT`、`ITERATION`、`LLM`（含首字 `TTFT`、`TokenUsage`、`reasoningContent` 诚实标记）、`TOOL`（调度器 `TIMEOUT`/`CANCELLED` 强制覆盖提前结束的成功记录）与 `SUBAGENT` 嵌套 Span；`TraceStore.getStepDetail` 沿相同 `parentSpanId` 关联单步的 `nextReaction`，防止并行子 Agent 跨组串连。CLI 新增 `/trace [list|show|step|export|clean]` 与 Tab 补全并在异常终态给出直达提示；桌面端 `DesktopService` 持久化 `turn.traceRunId` 并通过白名单私有 RPC 暴露 `traces.list/get/step/export`，前端 `desktop/src/trace-panel.jsx` 提供顶栏「执行轨迹」与单轮「查看轨迹」双入口、项目/会话范围与状态筛选、时间线瀑布、单步四问显微镜及脱敏导出。详细验证与人工步骤见[验收说明](engineering/agent-trace-observability-verification.md)。
+
 ## 2.2 历史已交付技术基线 (Phase 17, v0.15.1)
 
 - **图片多模态上下文预处理与视觉防御护栏子系统 (Phase 17B)**：

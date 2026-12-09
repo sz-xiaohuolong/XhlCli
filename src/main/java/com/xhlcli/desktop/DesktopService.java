@@ -25,6 +25,7 @@ public final class DesktopService implements AutoCloseable {
     private final DesktopStore store;
     private final DesktopConfig config;
     private final DesktopSchedules schedules;
+    private final com.xhlcli.trace.TraceStore traces;
     private final Consumer<ObjectNode> publish;
     private final ExecutorService workers=Executors.newCachedThreadPool();
     private final Map<String,ActiveTurn> active=new HashMap<>();
@@ -33,12 +34,14 @@ public final class DesktopService implements AutoCloseable {
     private volatile boolean closing;
     public DesktopService(Path home, Map<String,String> environment, Consumer<ObjectNode> publish) throws Exception {
         this.home=home;this.publish=publish;store=new DesktopStore(home);config=new DesktopConfig(home,environment);
-        try{schedules=new DesktopSchedules(home,store,config);}catch(Exception failure){store.close();workers.shutdownNow();throw failure;}
+        traces = new com.xhlcli.trace.TraceStore(home.resolve(".xhlcli/traces"), text -> config.redact(text, home));
+        try{schedules=new DesktopSchedules(home,store,config);}catch(Exception failure){traces.close();store.close();workers.shutdownNow();throw failure;}
     }
     public synchronized JsonNode handle(String method, ObjectNode p) throws Exception {
         if(closing)throw new IllegalStateException("应用正在退出");
         if(method.startsWith("schedules."))return schedules.handle(method,p);
         return switch(method) {
+            case "traces.list", "traces.get", "traces.step", "traces.export" -> handleTrace(method, p);
             case "state" -> publicState();
             case "skills.list" -> DesktopSkills.list(home,p.hasNonNull("projectId")||p.hasNonNull("sessionId")?workspace(p):null);
             case "skills.set" -> DesktopSkills.set(home,p.hasNonNull("projectId")||p.hasNonNull("sessionId")?workspace(p):null,p);
@@ -57,6 +60,40 @@ public final class DesktopService implements AutoCloseable {
             case "config.save" -> {config.save(p);yield config.describe(workspace(p));}
             default -> throw new IllegalArgumentException("未知桌面操作："+method);
         };
+    }
+    private JsonNode handleTrace(String method, ObjectNode p) throws Exception {
+        if (method.equals("traces.list")) {
+            String workspace = p.hasNonNull("projectId") || p.hasNonNull("sessionId") ? workspace(p).toString() : null;
+            String session = p.hasNonNull("sessionId") ? p.path("sessionId").asText() : null;
+            int limit = Math.max(1, Math.min(10000, p.path("limit").asInt(20)));
+            String mode = p.hasNonNull("mode") ? p.path("mode").asText() : null;
+            if (mode != null && !Set.of("REACT", "PLAN", "TEAM").contains(mode.toUpperCase(Locale.ROOT))) throw new IllegalArgumentException("模式必须为 react、plan 或 team");
+            var runs = traces.listRuns(workspace, p.path("failedOnly").asBoolean(), mode, session == null ? limit : 10000).stream()
+                    .filter(run -> session == null || session.equals(run.sessionId())).limit(limit).toList();
+            return DesktopJson.MAPPER.createObjectNode().set("runs", DesktopJson.MAPPER.valueToTree(runs));
+        }
+        if (method.equals("traces.get")) {
+            var detail = p.hasNonNull("runId") && !p.path("runId").asText().isBlank()
+                    ? traces.getRunDetail(p.path("runId").asText())
+                    : traces.getRunDetailByTurn(p.path("sessionId").asText(), p.path("turnId").asText());
+            ObjectNode response = DesktopJson.MAPPER.createObjectNode().put("found", detail.isPresent());
+            detail.ifPresent(value -> { response.set("run", DesktopJson.MAPPER.valueToTree(value.run()));
+                response.set("spans", DesktopJson.MAPPER.valueToTree(value.spans())); response.set("steps", DesktopJson.MAPPER.valueToTree(value.steps())); });
+            return response;
+        }
+        String id = p.path("runId").asText();
+        if (id.isBlank()) throw new IllegalArgumentException("缺少 runId");
+        if (method.equals("traces.step")) {
+            if (!p.path("stepNumber").isIntegralNumber() || p.path("stepNumber").asInt() < 1) throw new IllegalArgumentException("缺少有效的 stepNumber");
+            return DesktopJson.MAPPER.valueToTree(traces.getStepDetail(id, p.path("stepNumber").asInt(), p.path("includeRaw").asBoolean())
+                    .orElseThrow(() -> new IllegalArgumentException("未找到执行轨迹或步骤")));
+        }
+        var run = traces.getRun(id).orElseThrow(() -> new IllegalArgumentException("未找到执行轨迹"));
+        Path workspace = p.hasNonNull("sessionId") || p.hasNonNull("projectId") ? workspace(p) : Path.of(run.workspace()).toRealPath();
+        if (!workspace.equals(Path.of(run.workspace()).toRealPath())) throw new IllegalArgumentException("轨迹不属于所选工作区");
+        var result = traces.exportRun(id, workspace, p.path("format").asText("md"));
+        return DesktopJson.MAPPER.createObjectNode().put("ok", true).put("path", result.path().toString())
+                .put("relativePath", workspace.relativize(result.path()).toString()).put("bytes", result.bytes());
     }
     public JsonNode testConnection(ObjectNode p) throws Exception {
         Path workspace;String model=p.path("model").asText();
@@ -216,17 +253,20 @@ public final class DesktopService implements AutoCloseable {
                         updateSession(DesktopJson.MAPPER.createObjectNode().put("sessionId",running.sessionId).put("model",target));
                         emit(running,"session.model",Map.of("model",target));
                     }catch(Exception failure){throw new IllegalStateException(failure.getMessage(),failure);}}
-                });
+                },traces);
                 result=new RunResult(running.turnId,RunStatus.COMPLETED,answer,"",0,TokenUsage.unknown());
                 nextHistory=new ArrayList<>(history);nextHistory.add(input);
                 if(!answer.isBlank())nextHistory.add(ChatMessage.assistant(answer.length()>16000?answer.substring(0,16000)+"\n[指令输出已节选]":answer));
             }else try(var adapter=new DesktopAgent(running.workspace,home,model,config,new ApprovalBridge(running),(type,value)->emit(running,type,value),resources,running.turn.path("reasoningEffort").asText("default"),
                     (goal,plan)->reviewPlan(running,goal,plan))) {
+                adapter.setTraceRecorder(new com.xhlcli.trace.DefaultTraceRecorder(traces).scoped(running.sessionId, running.turnId,
+                        text -> config.redact(text, running.workspace)));
                 adapter.agent.restoreHistory(history);
                 adapter.restoreCalibration(model, settings.path("calibrationModel").asText(),
                         settings.path("calibrationFactor").asDouble(1.0));
                 RunEventSink sink=event->emit(running,event.getClass().getSimpleName(),event);
                 result=command==null?adapter.agent.runMessage(input,sink,running.token):adapter.runCommand(command,sink,running.token);
+                synchronized(this) { running.turn.put("traceRunId", result.runId()); }
                 nextHistory=adapter.agent.history();
                 optimization=adapter.agent.lastContextOptimization();
                 calibration=adapter.agent.calibrationFactor();
@@ -366,6 +406,7 @@ public final class DesktopService implements AutoCloseable {
             synchronized(DesktopService.this){
                 if(current.token.isCancelled())return ApprovalResult.reject("任务已取消");
                 if("auto".equals(store.session(current.sessionId).path("approvalMode").asText())) {
+                    com.xhlcli.trace.TraceContext.approval("auto", "");
                     emit(current,"approval.automatic",Map.of("id",id,"request",request));
                     return ApprovalResult.approve();
                 }
@@ -399,6 +440,7 @@ public final class DesktopService implements AutoCloseable {
             if(!workers.awaitTermination(1,TimeUnit.SECONDS))throw new IllegalStateException("执行线程尚未退出，保留状态锁直至进程结束");
         }
         for(var resources:workspaces.values())resources.close();
+        traces.close();
         synchronized(this){store.save();store.close();}
     }
 }

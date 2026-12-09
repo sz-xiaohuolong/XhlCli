@@ -94,6 +94,7 @@ Headroom 工具正文压缩：[需求](prd/headroom-context-optimization.md) · 
 | **桌面 MVP** | [需求](prd/desktop-codex-ui.md) | [设计](specs/2026-11-06-desktop-mvp.md) | [计划](plans/2026-11-06-desktop-mvp.md) | [验收](engineering/desktop-mvp-verification.md) | 代码同步与本机应用，不打 Tag |
 | **桌面 Plan 与 Diff 批注** | [需求](prd/desktop-plan-diff-annotations.md) | [设计](specs/2026-11-17-desktop-plan-diff-annotations-design.md) | [计划](plans/2026-11-17-desktop-plan-diff-annotations.md) | [验收](engineering/desktop-plan-diff-annotations-verification.md) | 代码同步，不打 Tag |
 | **混合分层上下文压缩** | [需求](prd/hybrid-context-compaction.md) | [设计](specs/2026-12-02-hybrid-context-compaction-design.md) | [计划](plans/2026-12-02-hybrid-context-compaction.md) | [验收记录](engineering/hybrid-context-compaction-verification.md) | PR 分支 `feat/hybrid-context-compaction`，不打 Tag |
+| **Agent 执行轨迹与 `/trace`** | [需求](prd/agent-trace-observability.md) | [设计](specs/2026-12-08-agent-trace-observability-design.md) | [计划](plans/2026-12-08-agent-trace-observability.md) | [验收与人工步骤](engineering/agent-trace-observability-verification.md) | 同步 `main`，不打 Tag |
 | **v1.1** 可信任务生命周期 | [需求](prd/v1.1-trusted-task-lifecycle.md) | [设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md) | [计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md) | [验收](engineering/v1.1-trusted-task-lifecycle-verification.md) | 未发布，目标 v1.1.0 |
 
 ---
