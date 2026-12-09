@@ -2,7 +2,7 @@
 
 > 日期：2026-12-08 ～ 2026-12-09
 > 对应文档：[PRD](../prd/agent-trace-observability.md) · [Spec](../specs/2026-12-08-agent-trace-observability-design.md) · [Plan](../plans/2026-12-08-agent-trace-observability.md)
-> 验证状态：`VERIFIED`（离线自动化与本地构建范围）；真实收费模型质量与真机 Electron GUI 交互为 `UNVERIFIED`（待人工按第 4 节步骤验收）
+> 验证状态：`VERIFIED`（离线自动化与本地构建范围）；macOS `XhlCLI.app` 搭配 `deepseek-flash` 的桌面端时间线主路径已由用户实机手动验收通过（截图归档于 [`docs/assets/desktop-trace-timeline.jpg`](../assets/desktop-trace-timeline.jpg)），其余 CLI 实模与多轮异常分支按第 4 节按需补测
 
 ## 1. 本次自动化验证清单（已实际执行）
 
