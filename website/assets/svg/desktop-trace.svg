@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" width="1280" height="780" role="img" aria-labelledby="trace-title trace-desc">
+  <title id="trace-title">XhlCLI /trace 执行轨迹时间线与单步四问显微镜</title>
+  <desc id="trace-desc">展示 XhlCLI 桌面端与 CLI 共用的执行轨迹面板，包含 3 轮迭代、4 次工具调用、9.36 秒总耗时、首字延迟 TTFT、Token 统计与单步四问详情。</desc>
+  <defs>
+    <style>
+      .t-sans { font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+      .t-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </defs>
+
+  <!-- Window Frame -->
+  <rect x="1" y="1" width="1278" height="778" rx="18" fill="#ffffff" stroke="#dadce0" stroke-width="1.5"/>
+
+  <!-- Top App Bar -->
+  <path d="M1 19 A18 18 0 0 1 19 1 H1261 A18 18 0 0 1 1279 19 V58 H1 Z" fill="#f8f9fa"/>
+  <line x1="1" y1="58" x2="1279" y2="58" stroke="#e8eaed" stroke-width="1"/>
+
+  <!-- macOS Traffic Lights -->
+  <circle cx="28" cy="30" r="6" fill="#f28b82"/>
+  <circle cx="48" cy="30" r="6" fill="#fdd663"/>
+  <circle cx="68" cy="30" r="6" fill="#81c995"/>
+
+  <text x="98" y="35" class="t-sans" font-size="14" font-weight="600" fill="#202124">执行轨迹 · TraceStore</text>
+  <text x="260" y="35" class="t-mono" font-size="12.5" fill="#5f6368">run: tr_7c22b9 · ~/.xhlcli/traces/index.db (WAL)</text>
+
+  <!-- Filter & Export Controls -->
+  <g transform="translate(888, 16)">
+    <rect x="0" y="0" width="132" height="28" rx="14" fill="#ffffff" stroke="#dadce0"/>
+    <rect x="2" y="2" width="64" height="24" rx="12" fill="#e8f0fe"/>
+    <text x="34" y="18" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#174ea6">本聊天</text>
+    <text x="98" y="18" text-anchor="middle" class="t-sans" font-size="12" fill="#5f6368">整个项目</text>
+
+    <rect x="144" y="0" width="110" height="28" rx="14" fill="#ffffff" stroke="#dadce0"/>
+    <text x="199" y="18" text-anchor="middle" class="t-sans" font-size="12" font-weight="500" fill="#202124">导出脱敏 MD</text>
+
+    <rect x="266" y="0" width="102" height="28" rx="14" fill="#1a73e8"/>
+    <text x="317" y="18" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#ffffff">导出 JSON</text>
+  </g>
+
+  <!-- Summary KPI Row -->
+  <g transform="translate(28, 76)">
+    <rect width="1224" height="72" rx="14" fill="#f8f9fa" stroke="#e8eaed"/>
+
+    <text x="24" y="28" class="t-sans" font-size="12" fill="#5f6368">执行状态与模式</text>
+    <circle cx="30" cy="48" r="5" fill="#188038"/>
+    <text x="42" y="53" class="t-sans" font-size="15" font-weight="700" fill="#137333">OK · REACT</text>
+
+    <line x1="204" y1="16" x2="204" y2="56" stroke="#dadce0"/>
+    <text x="228" y="28" class="t-sans" font-size="12" fill="#5f6368">总耗时 / 首字延迟</text>
+    <text x="228" y="53" class="t-mono" font-size="15" font-weight="600" fill="#202124">9.36s · TTFT 640ms</text>
+
+    <line x1="454" y1="16" x2="454" y2="56" stroke="#dadce0"/>
+    <text x="478" y="28" class="t-sans" font-size="12" fill="#5f6368">迭代轮次 / 工具调用</text>
+    <text x="478" y="53" class="t-mono" font-size="15" font-weight="600" fill="#202124">3 轮 · 4 次工具</text>
+
+    <line x1="690" y1="16" x2="690" y2="56" stroke="#dadce0"/>
+    <text x="714" y="28" class="t-sans" font-size="12" fill="#5f6368">Token 用量（输入 / 输出）</text>
+    <text x="714" y="53" class="t-mono" font-size="15" font-weight="600" fill="#202124">3,420 (2,890 / 530)</text>
+
+    <line x1="964" y1="16" x2="964" y2="56" stroke="#dadce0"/>
+    <text x="988" y="28" class="t-sans" font-size="12" fill="#5f6368">执行模型</text>
+    <text x="988" y="53" class="t-mono" font-size="15" font-weight="600" fill="#174ea6">deepseek-v4-flash</text>
+  </g>
+
+  <!-- Left Column: Waterfall Span Timeline -->
+  <g transform="translate(28, 168)">
+    <rect width="700" height="584" rx="14" fill="#ffffff" stroke="#dadce0"/>
+    <text x="22" y="34" class="t-sans" font-size="15" font-weight="700" fill="#202124">层级 Span 时间线</text>
+    <text x="678" y="34" text-anchor="end" class="t-mono" font-size="12" fill="#5f6368">0.00s ──────────────────── 9.36s</text>
+    <line x1="0" y1="50" x2="700" y2="50" stroke="#e8eaed"/>
+
+    <!-- Vertical Grid Lines -->
+    <line x1="340" y1="50" x2="340" y2="584" stroke="#f1f3f4"/>
+    <line x1="452" y1="50" x2="452" y2="584" stroke="#f1f3f4"/>
+    <line x1="564" y1="50" x2="564" y2="584" stroke="#f1f3f4"/>
+    <line x1="676" y1="50" x2="676" y2="584" stroke="#f1f3f4"/>
+
+    <!-- Row 1: CONTEXT -->
+    <g transform="translate(0, 58)">
+      <rect x="20" y="12" width="70" height="22" rx="6" fill="#f3e8fd"/>
+      <text x="55" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#681da8">CONTEXT</text>
+      <text x="102" y="27" class="t-sans" font-size="13" fill="#202124">8 层提示词组装与记忆召回</text>
+      <rect x="340" y="15" width="12" height="16" rx="4" fill="#9334e6"/>
+      <text x="360" y="27" class="t-mono" font-size="12" fill="#5f6368">18ms</text>
+    </g>
+
+    <!-- Row 2: LLM #1 -->
+    <g transform="translate(0, 114)">
+      <rect x="20" y="12" width="70" height="22" rx="6" fill="#e8f0fe"/>
+      <text x="55" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#174ea6">LLM #1</text>
+      <text x="102" y="27" class="t-sans" font-size="13" fill="#202124">意图解析与工具选择</text>
+      <rect x="344" y="15" width="88" height="16" rx="4" fill="#1a73e8"/>
+      <rect x="344" y="15" width="22" height="16" rx="4" fill="#669df6"/>
+      <text x="440" y="27" class="t-mono" font-size="12" fill="#5f6368">2.41s (TTFT 640ms)</text>
+    </g>
+
+    <!-- Row 3: TOOL grep_code -->
+    <g transform="translate(0, 170)">
+      <rect x="36" y="12" width="54" height="22" rx="6" fill="#e6f4ea"/>
+      <text x="63" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#137333">TOOL</text>
+      <text x="102" y="27" class="t-mono" font-size="12.5" fill="#202124">grep_code("TokenBudget")</text>
+      <rect x="432" y="15" width="14" height="16" rx="4" fill="#188038"/>
+      <text x="454" y="27" class="t-mono" font-size="12" fill="#5f6368">42ms · 6 matches</text>
+    </g>
+
+    <!-- Row 4: TOOL read_file -->
+    <g transform="translate(0, 226)">
+      <rect x="36" y="12" width="54" height="22" rx="6" fill="#e6f4ea"/>
+      <text x="63" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#137333">TOOL</text>
+      <text x="102" y="27" class="t-mono" font-size="12.5" fill="#202124">read_file(TokenBudget.java)</text>
+      <rect x="446" y="15" width="10" height="16" rx="4" fill="#188038"/>
+      <text x="464" y="27" class="t-mono" font-size="12" fill="#5f6368">14ms · 184 lines</text>
+    </g>
+
+    <!-- Row 5: LLM #2 (Selected Active Step) -->
+    <g transform="translate(0, 282)">
+      <rect x="8" y="2" width="684" height="48" rx="10" fill="#e8f0fe" stroke="#1a73e8" stroke-width="1.2"/>
+      <rect x="20" y="14" width="70" height="22" rx="6" fill="#1a73e8"/>
+      <text x="55" y="29" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#ffffff">LLM #2</text>
+      <text x="102" y="29" class="t-sans" font-size="13" font-weight="600" fill="#174ea6">生成补丁方案 · 已选中</text>
+      <rect x="456" y="17" width="110" height="16" rx="4" fill="#1a73e8"/>
+      <text x="574" y="29" class="t-mono" font-size="12" font-weight="600" fill="#174ea6">3.18s</text>
+    </g>
+
+    <!-- Row 6: TOOL apply_patch -->
+    <g transform="translate(0, 342)">
+      <rect x="36" y="12" width="54" height="22" rx="6" fill="#e6f4ea"/>
+      <text x="63" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#137333">TOOL</text>
+      <text x="102" y="27" class="t-mono" font-size="12.5" fill="#202124">apply_patch(TokenBudget.java)</text>
+      <rect x="566" y="15" width="14" height="16" rx="4" fill="#188038"/>
+      <text x="588" y="27" class="t-mono" font-size="12" fill="#5f6368">21ms · +14/-3</text>
+    </g>
+
+    <!-- Row 7: TOOL execute_command -->
+    <g transform="translate(0, 398)">
+      <rect x="36" y="12" width="54" height="22" rx="6" fill="#fef7e0"/>
+      <text x="63" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#b06000">TEST</text>
+      <text x="102" y="27" class="t-mono" font-size="12.5" fill="#202124">mvnw test -Dtest=TokenBudget</text>
+      <rect x="580" y="15" width="32" height="16" rx="4" fill="#e37400"/>
+      <text x="620" y="27" class="t-mono" font-size="12" fill="#5f6368">0.58s</text>
+    </g>
+
+    <!-- Row 8: LLM #3 Final -->
+    <g transform="translate(0, 454)">
+      <rect x="20" y="12" width="70" height="22" rx="6" fill="#e8f0fe"/>
+      <text x="55" y="27" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#174ea6">LLM #3</text>
+      <text x="102" y="27" class="t-sans" font-size="13" fill="#202124">汇总变更与验证证据</text>
+      <rect x="612" y="15" width="64" height="16" rx="4" fill="#1a73e8"/>
+    </g>
+
+    <!-- Redaction Note Bar -->
+    <rect x="20" y="524" width="660" height="42" rx="10" fill="#f8f9fa" stroke="#e8eaed"/>
+    <text x="36" y="550" class="t-sans" font-size="12.5" fill="#5f6368">隐私与诚实边界：API Key / Bearer / Base64 已递归脱敏；无 reasoning_content 时如实提示，不伪造思考过程。</text>
+  </g>
+
+  <!-- Right Column: Step 2 Four-Question Microscope -->
+  <g transform="translate(748, 168)">
+    <rect width="504" height="584" rx="14" fill="#ffffff" stroke="#dadce0"/>
+    <text x="22" y="34" class="t-sans" font-size="15" font-weight="700" fill="#202124">Step 2 · 单步四问显微镜</text>
+    <text x="482" y="34" text-anchor="end" class="t-mono" font-size="12" fill="#174ea6">/trace step 2</text>
+    <line x1="0" y1="50" x2="504" y2="50" stroke="#e8eaed"/>
+
+    <!-- Q1 -->
+    <g transform="translate(22, 68)">
+      <text x="0" y="16" class="t-sans" font-size="12.5" font-weight="700" fill="#174ea6">1. 模型这一步看到了什么</text>
+      <rect x="0" y="26" width="460" height="76" rx="10" fill="#f8f9fa" stroke="#e8eaed"/>
+      <text x="14" y="48" class="t-mono" font-size="12" fill="#202124">messages: 9 (system 8-layer + 2 tool results)</text>
+      <text x="14" y="68" class="t-sans" font-size="12.5" fill="#5f6368">已读 TokenBudget.java:1-184，上下文占用 38%</text>
+      <text x="14" y="88" class="t-sans" font-size="12.5" fill="#5f6368">召回 1 条项目记忆：EMA 校准参数需原子写盘</text>
+    </g>
+
+    <!-- Q2 -->
+    <g transform="translate(22, 186)">
+      <text x="0" y="16" class="t-sans" font-size="12.5" font-weight="700" fill="#174ea6">2. 为什么选择调用该工具</text>
+      <rect x="0" y="26" width="460" height="72" rx="10" fill="#f8f9fa" stroke="#e8eaed"/>
+      <text x="14" y="48" class="t-sans" font-size="12.5" fill="#202124">定位到 calibrate() 仅更新内存字段未落盘，</text>
+      <text x="14" y="68" class="t-sans" font-size="12.5" fill="#202124">选用最小差异补丁工具 apply_patch 修改目标区间。</text>
+      <text x="14" y="88" class="t-mono" font-size="11.5" fill="#5f6368">reasoning_content: (模型未返回，如实留空)</text>
+    </g>
+
+    <!-- Q3 -->
+    <g transform="translate(22, 300)">
+      <text x="0" y="16" class="t-sans" font-size="12.5" font-weight="700" fill="#137333">3. 工具返回了什么</text>
+      <rect x="0" y="26" width="460" height="92" rx="10" fill="#1e2024"/>
+      <text x="14" y="48" class="t-mono" font-size="12" fill="#81c995">OK · apply_patch (21ms)</text>
+      <text x="14" y="68" class="t-mono" font-size="12" fill="#e8eaed">file: src/main/java/.../TokenBudget.java</text>
+      <text x="14" y="88" class="t-mono" font-size="12" fill="#8ab4f8">diff: +14 / -3 lines · Side-Git pre-turn #4 saved</text>
+      <text x="14" y="108" class="t-mono" font-size="11.5" fill="#9aa0a6">PathGuard: PASS · AuditLog: recorded</text>
+    </g>
+
+    <!-- Q4 -->
+    <g transform="translate(22, 434)">
+      <text x="0" y="16" class="t-sans" font-size="12.5" font-weight="700" fill="#174ea6">4. 下一步执行什么</text>
+      <rect x="0" y="26" width="460" height="96" rx="10" fill="#e8f0fe" stroke="#d2e3fc"/>
+      <text x="14" y="50" class="t-sans" font-size="12.5" font-weight="600" fill="#174ea6">触发定向单元测试验证并进入 Step 3 收尾</text>
+      <text x="14" y="72" class="t-mono" font-size="12" fill="#202124">./mvnw test -Dtest=TokenBudgetTest -> PASS (12/12)</text>
+      <text x="14" y="96" class="t-sans" font-size="12" fill="#5f6368">状态转移：RUNNING → COMPLETED · 0600 JSONL 已归档</text>
+    </g>
+  </g>
+</svg>

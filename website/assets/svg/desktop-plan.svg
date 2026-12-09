@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" width="1280" height="780" role="img" aria-labelledby="plan-title plan-desc">
+  <title id="plan-title">XhlCLI /plan 结构化计划审阅与划词批注</title>
+  <desc id="plan-desc">展示 /plan 生成结构化有向无环图步骤后暂停等待人工确认，支持划词批注、红线删除与带备注执行或重规划。</desc>
+  <defs>
+    <style>
+      .t-sans { font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+      .t-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </defs>
+
+  <!-- Window Frame -->
+  <rect x="1" y="1" width="1278" height="778" rx="18" fill="#ffffff" stroke="#dadce0" stroke-width="1.5"/>
+
+  <!-- Top Bar -->
+  <path d="M1 19 A18 18 0 0 1 19 1 H1261 A18 18 0 0 1 1279 19 V56 H1 Z" fill="#f8f9fa"/>
+  <line x1="1" y1="56" x2="1279" y2="56" stroke="#e8eaed"/>
+  <circle cx="28" cy="28" r="6" fill="#f28b82"/>
+  <circle cx="48" cy="28" r="6" fill="#fdd663"/>
+  <circle cx="68" cy="28" r="6" fill="#81c995"/>
+
+  <text x="98" y="33" class="t-sans" font-size="14" font-weight="700" fill="#202124">/plan 计划确认与批注</text>
+  <text x="272" y="33" class="t-sans" font-size="12.5" fill="#b06000">等待人工放行 · 自动审批不会绕过计划确认</text>
+
+  <!-- Main Plan Document Area (Left 780px) -->
+  <g transform="translate(36, 80)">
+    <rect width="772" height="668" rx="16" fill="#ffffff" stroke="#dadce0"/>
+    <text x="28" y="40" class="t-sans" font-size="18" font-weight="700" fill="#202124">重构路由策略并补齐并发测试计划</text>
+    <text x="28" y="64" class="t-mono" font-size="12" fill="#5f6368">DAG Steps: 4 · Estimated Risk: Medium · 2 条人工批注</text>
+    <line x1="28" y1="82" x2="744" y2="82" stroke="#e8eaed"/>
+
+    <!-- Step 1 -->
+    <g transform="translate(28, 102)">
+      <rect width="716" height="96" rx="12" fill="#f8f9fa" stroke="#e8eaed"/>
+      <text x="20" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">步骤 1 · 抽象 RoutingStrategy 接口与默认实现</text>
+      <text x="20" y="54" class="t-sans" font-size="13" fill="#5f6368">从 OrderRoutingRule.java 抽离路由接口，保持现有方法签名向后兼容。</text>
+      <text x="20" y="78" class="t-mono" font-size="12" fill="#174ea6">targets: OrderRoutingRule.java, RoutingStrategy.java</text>
+    </g>
+
+    <!-- Step 2 (Annotated Highlight) -->
+    <g transform="translate(28, 214)">
+      <rect width="716" height="114" rx="12" fill="#ffffff" stroke="#1a73e8" stroke-width="1.4"/>
+      <text x="20" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#174ea6">步骤 2 · 切换默认路由策略并保留降级开关</text>
+      <rect x="18" y="40" width="388" height="24" rx="4" fill="#fef7e0"/>
+      <text x="22" y="57" class="t-sans" font-size="13" fill="#202124">在 RouterFactory 中默认启用新分片策略并移除旧配置项</text>
+      <text x="414" y="57" class="t-sans" font-size="12" font-weight="600" fill="#b06000">← 已划词批注 #1</text>
+      <text x="20" y="88" class="t-mono" font-size="12" fill="#5f6368">depends_on: [step-1] · 涉及公共配置边界</text>
+    </g>
+
+    <!-- Step 3 (Struck-through item) -->
+    <g transform="translate(28, 344)">
+      <rect width="716" height="86" rx="12" fill="#fce8e6" fill-opacity="0.45" stroke="#f28b82"/>
+      <text x="20" y="32" class="t-sans" font-size="14" font-weight="600" fill="#c5221f" text-decoration="line-through">步骤 3 · 顺手重构历史日志格式与无关工具类</text>
+      <text x="20" y="58" class="t-sans" font-size="12.5" fill="#c5221f">人工红线删除：超出本次最小 Diff 范围，执行阶段将自动剔除。</text>
+    </g>
+
+    <!-- Step 4 -->
+    <g transform="translate(28, 446)">
+      <rect width="716" height="96" rx="12" fill="#f8f9fa" stroke="#e8eaed"/>
+      <text x="20" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">步骤 4 · 补充 16 并发压力单元测试并执行验证</text>
+      <text x="20" y="54" class="t-sans" font-size="13" fill="#5f6368">运行 ./mvnw test -Dtest=OrderRoutingTest 确认所有并发断言绿灯通过。</text>
+      <text x="20" y="78" class="t-mono" font-size="12" fill="#137333">verification: JUnit 5 · 离线本地执行</text>
+    </g>
+
+    <!-- Action Bar -->
+    <line x1="28" y1="572" x2="744" y2="572" stroke="#e8eaed"/>
+    <rect x="28" y="592" width="144" height="44" rx="22" fill="#1a73e8"/>
+    <text x="100" y="619" text-anchor="middle" class="t-sans" font-size="13.5" font-weight="600" fill="#ffffff">按批注执行计划</text>
+
+    <rect x="186" y="592" width="128" height="44" rx="22" fill="#ffffff" stroke="#dadce0"/>
+    <text x="250" y="619" text-anchor="middle" class="t-sans" font-size="13.5" font-weight="500" fill="#202124">触发重规划</text>
+
+    <rect x="328" y="592" width="96" height="44" rx="22" fill="#ffffff" stroke="#dadce0"/>
+    <text x="376" y="619" text-anchor="middle" class="t-sans" font-size="13.5" font-weight="500" fill="#5f6368">取消</text>
+  </g>
+
+  <!-- Right Sidebar: Inline Annotations & Guardrail Status (412px) -->
+  <g transform="translate(832, 80)">
+    <rect width="412" height="668" rx="16" fill="#f8f9fa" stroke="#dadce0"/>
+    <text x="24" y="40" class="t-sans" font-size="15.5" font-weight="700" fill="#202124">划词批注与约束 (2)</text>
+    <line x1="24" y1="58" x2="388" y2="58" stroke="#e8eaed"/>
+
+    <!-- Comment 1 -->
+    <rect x="24" y="76" width="364" height="148" rx="12" fill="#ffffff" stroke="#dadce0"/>
+    <text x="40" y="102" class="t-sans" font-size="12.5" font-weight="700" fill="#174ea6">批注 #1 · 步骤 2</text>
+    <text x="40" y="128" class="t-sans" font-size="13" fill="#5f6368">引用：「移除旧配置项」</text>
+    <text x="40" y="156" class="t-sans" font-size="13" fill="#202124">不要移除旧配置项，保留向后兼容读取，</text>
+    <text x="40" y="178" class="t-sans" font-size="13" fill="#202124">仅在日志中给出迁移提示。</text>
+    <text x="40" y="206" class="t-mono" font-size="11.5" fill="#188038">将随放行指令注入执行上下文</text>
+
+    <!-- Comment 2 -->
+    <rect x="24" y="242" width="364" height="122" rx="12" fill="#ffffff" stroke="#dadce0"/>
+    <text x="40" y="268" class="t-sans" font-size="12.5" font-weight="700" fill="#c5221f">红线删除 · 步骤 3</text>
+    <text x="40" y="294" class="t-sans" font-size="13" fill="#202124">已排除历史日志重构，严格控制单次变更</text>
+    <text x="40" y="316" class="t-sans" font-size="13" fill="#202124">仅触及路由策略与对应单测文件。</text>
+    <text x="40" y="344" class="t-mono" font-size="11.5" fill="#5f6368">status: excluded from execution</text>
+
+    <!-- Security Note -->
+    <rect x="24" y="508" width="364" height="132" rx="12" fill="#e8f0fe"/>
+    <text x="40" y="536" class="t-sans" font-size="13" font-weight="700" fill="#174ea6">硬策略安全闸门</text>
+    <text x="40" y="562" class="t-sans" font-size="12.5" fill="#174ea6">即使在当前会话开启了「帮我审批」，</text>
+    <text x="40" y="584" class="t-sans" font-size="12.5" fill="#174ea6">/plan 计划确认、PathGuard 与危险命令</text>
+    <text x="40" y="606" class="t-sans" font-size="12.5" fill="#174ea6">黑名单依然强制生效，无法被跳过。</text>
+  </g>
+</svg>

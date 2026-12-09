@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" width="1280" height="780" role="img" aria-labelledby="ws-title ws-desc">
+  <title id="ws-title">XhlCLI macOS 桌面端：项目会话、工具审批与本轮文件差异</title>
+  <desc id="ws-desc">展示 XhlCLI macOS 桌面应用界面：左侧按项目组织会话，中间展示流式对话与工具审批，右侧审阅本轮文件 Diff 并支持冲突保护撤销。</desc>
+  <defs>
+    <style>
+      .t-sans { font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+      .t-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </defs>
+
+  <!-- Outer Window -->
+  <rect x="1" y="1" width="1278" height="778" rx="18" fill="#ffffff" stroke="#dadce0" stroke-width="1.5"/>
+
+  <!-- Title Bar -->
+  <path d="M1 19 A18 18 0 0 1 19 1 H1261 A18 18 0 0 1 1279 19 V54 H1 Z" fill="#f8f9fa"/>
+  <line x1="1" y1="54" x2="1279" y2="54" stroke="#e8eaed" stroke-width="1"/>
+  <circle cx="28" cy="27" r="6" fill="#f28b82"/>
+  <circle cx="48" cy="27" r="6" fill="#fdd663"/>
+  <circle cx="68" cy="27" r="6" fill="#81c995"/>
+
+  <text x="278" y="32" class="t-sans" font-size="13.5" font-weight="600" fill="#202124">xhlcli-demo / 文件变更与审批</text>
+  <g transform="translate(996, 13)">
+    <rect x="0" y="0" width="96" height="28" rx="14" fill="#ffffff" stroke="#dadce0"/>
+    <text x="48" y="18" text-anchor="middle" class="t-sans" font-size="12" font-weight="500" fill="#202124">执行轨迹</text>
+    <rect x="108" y="0" width="144" height="28" rx="14" fill="#e6f4ea"/>
+    <circle cx="124" cy="14" r="4" fill="#188038"/>
+    <text x="184" y="18" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#137333">本地工作区已保护</text>
+  </g>
+
+  <!-- Left Sidebar (248px) -->
+  <rect x="1" y="55" width="248" height="724" fill="#f8f9fa"/>
+  <line x1="249" y1="55" x2="249" y2="779" stroke="#e8eaed"/>
+
+  <text x="24" y="92" class="t-sans" font-size="16" font-weight="700" fill="#202124">XhlCLI</text>
+  <rect x="20" y="108" width="208" height="36" rx="10" fill="#ffffff" stroke="#dadce0"/>
+  <text x="40" y="131" class="t-sans" font-size="13" font-weight="600" fill="#1a73e8">+ 新建聊天</text>
+  <text x="196" y="131" class="t-mono" font-size="11.5" fill="#5f6368">⌘N</text>
+
+  <text x="24" y="176" class="t-sans" font-size="12" font-weight="600" fill="#5f6368">项目工作区</text>
+  <text x="24" y="206" class="t-mono" font-size="12.5" font-weight="600" fill="#202124">▾ xhlcli-demo</text>
+  <rect x="18" y="218" width="212" height="36" rx="9" fill="#e8f0fe"/>
+  <text x="34" y="241" class="t-sans" font-size="13" font-weight="600" fill="#174ea6">文件变更与审批</text>
+
+  <text x="34" y="276" class="t-sans" font-size="13" fill="#5f6368">/plan 认证模块重构</text>
+  <text x="34" y="308" class="t-sans" font-size="13" fill="#5f6368">/trace 排查 Token 校准</text>
+
+  <text x="24" y="360" class="t-sans" font-size="12" font-weight="600" fill="#5f6368">每日只读定时任务</text>
+  <rect x="18" y="374" width="212" height="58" rx="10" fill="#ffffff" stroke="#e8eaed"/>
+  <text x="32" y="396" class="t-sans" font-size="12.5" font-weight="600" fill="#202124">依赖安全巡检</text>
+  <text x="32" y="418" class="t-mono" font-size="11.5" fill="#5f6368">09:00 Asia/Shanghai · 只读</text>
+
+  <!-- Sidebar Footer -->
+  <line x1="20" y1="714" x2="228" y2="714" stroke="#e8eaed"/>
+  <text x="24" y="742" class="t-sans" font-size="12.5" fill="#5f6368">模型：deepseek-v4-flash</text>
+  <text x="24" y="762" class="t-mono" font-size="11.5" fill="#188038">● Java 21 Engine Connected</text>
+
+  <!-- Center Pane: Streaming Conversation & Tool Approval (580px) -->
+  <g transform="translate(249, 55)">
+    <!-- User Prompt Bubble -->
+    <rect x="150" y="28" width="406" height="46" rx="16" fill="#f1f3f4"/>
+    <text x="172" y="56" class="t-sans" font-size="13.5" fill="#202124">为 TokenBudget 补齐 EMA 校准写盘，并运行定向单元测试。</text>
+
+    <!-- Assistant Reply -->
+    <circle cx="38" cy="112" r="12" fill="#e8f0fe"/>
+    <text x="38" y="117" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="700" fill="#1a73e8">X</text>
+    <text x="60" y="116" class="t-sans" font-size="13" font-weight="600" fill="#202124">已完成代码修改与单测核验</text>
+    <text x="554" y="116" text-anchor="end" class="t-mono" font-size="11.5" fill="#5f6368">3 steps · 9.36s</text>
+
+    <!-- Tool Card 1: read_file -->
+    <rect x="26" y="138" width="528" height="44" rx="10" fill="#f8f9fa" stroke="#e8eaed"/>
+    <circle cx="46" cy="160" r="7" fill="#e6f4ea"/>
+    <text x="46" y="164" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#188038">✓</text>
+    <text x="64" y="164" class="t-mono" font-size="12.5" font-weight="600" fill="#202124">read_file</text>
+    <text x="148" y="164" class="t-mono" font-size="12" fill="#5f6368">TokenBudget.java (184 lines · 14ms)</text>
+
+    <!-- Tool Card 2: apply_patch -->
+    <rect x="26" y="194" width="528" height="72" rx="10" fill="#ffffff" stroke="#1a73e8" stroke-width="1.2"/>
+    <circle cx="46" cy="218" r="7" fill="#e8f0fe"/>
+    <text x="46" y="222" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#1a73e8">✓</text>
+    <text x="64" y="222" class="t-mono" font-size="12.5" font-weight="600" fill="#174ea6">apply_patch</text>
+    <text x="166" y="222" class="t-mono" font-size="12" fill="#5f6368">已通过人工审批 · Side-Git 快照 #4 已保存</text>
+    <text x="64" y="248" class="t-mono" font-size="12" fill="#188038">+14 lines</text>
+    <text x="140" y="248" class="t-mono" font-size="12" fill="#c5221f">-3 lines</text>
+    <text x="218" y="248" class="t-sans" font-size="12" fill="#5f6368">PathGuard 工作区路径校验通过</text>
+
+    <!-- Tool Card 3: execute_command -->
+    <rect x="26" y="278" width="528" height="44" rx="10" fill="#f8f9fa" stroke="#e8eaed"/>
+    <circle cx="46" cy="300" r="7" fill="#e6f4ea"/>
+    <text x="46" y="304" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#188038">✓</text>
+    <text x="64" y="304" class="t-mono" font-size="12.5" font-weight="600" fill="#202124">execute_command</text>
+    <text x="206" y="304" class="t-mono" font-size="12" fill="#5f6368">./mvnw test -Dtest=TokenBudgetTest (12/12 PASS)</text>
+
+    <!-- Summary Prose -->
+    <text x="26" y="356" class="t-sans" font-size="13.5" fill="#202124">已将校准系数通过原子替换写入本机状态文件，避免并发写盘截断。</text>
+    <text x="26" y="380" class="t-sans" font-size="13.5" fill="#202124">本轮改动已在右侧 Diff 面板列出，如需回退可点击「撤销本轮」。</text>
+
+    <!-- Turn Action Strip -->
+    <rect x="26" y="402" width="106" height="30" rx="15" fill="#f8f9fa" stroke="#dadce0"/>
+    <text x="79" y="421" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#174ea6">查看轨迹</text>
+    <rect x="142" y="402" width="106" height="30" rx="15" fill="#f8f9fa" stroke="#dadce0"/>
+    <text x="195" y="421" text-anchor="middle" class="t-sans" font-size="12" font-weight="500" fill="#202124">导出脱敏报告</text>
+
+    <!-- Composer Box -->
+    <rect x="24" y="592" width="532" height="106" rx="16" fill="#ffffff" stroke="#dadce0" stroke-width="1.2"/>
+    <text x="42" y="624" class="t-sans" font-size="13.5" fill="#5f6368">输入任务，拖入图片或输入 / 触发指令补全...</text>
+    <line x1="40" y1="652" x2="540" y2="652" stroke="#f1f3f4"/>
+    <text x="42" y="678" class="t-sans" font-size="12" fill="#5f6368">按需审批 · 上下文 38% · MCP: 2</text>
+    <rect x="468" y="660" width="72" height="28" rx="14" fill="#1a73e8"/>
+    <text x="504" y="678" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#ffffff">发送</text>
+  </g>
+
+  <!-- Right Pane: Turn Diff & Conflict-Safe Undo (448px) -->
+  <line x1="831" y1="55" x2="831" y2="779" stroke="#e8eaed"/>
+  <g transform="translate(831, 55)">
+    <text x="22" y="34" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">本轮文件变更</text>
+    <rect x="330" y="14" width="96" height="28" rx="14" fill="#fce8e6"/>
+    <text x="378" y="32" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#c5221f">撤销本轮</text>
+    <line x1="0" y1="52" x2="448" y2="52" stroke="#e8eaed"/>
+
+    <text x="22" y="80" class="t-mono" font-size="12.5" font-weight="600" fill="#202124">TokenBudget.java</text>
+    <text x="426" y="80" text-anchor="end" class="t-mono" font-size="12" fill="#188038">+14 / -3</text>
+
+    <!-- Diff Block -->
+    <rect x="20" y="96" width="408" height="390" rx="12" fill="#f8f9fa" stroke="#e8eaed"/>
+    <text x="34" y="122" class="t-mono" font-size="11.5" fill="#5f6368">@@ -112,7 +112,18 @@ public class TokenBudget</text>
+    <text x="34" y="146" class="t-mono" font-size="11.5" fill="#3c4043">  public void updateEma(int actual, int est) {</text>
+
+    <rect x="21" y="156" width="406" height="24" fill="#fce8e6"/>
+    <text x="34" y="172" class="t-mono" font-size="11.5" fill="#c5221f">-   this.emaFactor = blend(actual, est);</text>
+
+    <rect x="21" y="182" width="406" height="24" fill="#e6f4ea"/>
+    <text x="34" y="198" class="t-mono" font-size="11.5" fill="#137333">+   double next = blend(actual, est);</text>
+
+    <rect x="21" y="206" width="406" height="24" fill="#e6f4ea"/>
+    <text x="34" y="222" class="t-mono" font-size="11.5" fill="#137333">+   this.emaFactor = clamp(next, 0.5, 2.0);</text>
+
+    <rect x="21" y="230" width="406" height="24" fill="#e6f4ea"/>
+    <text x="34" y="246" class="t-mono" font-size="11.5" fill="#137333">+   persistCalibrationAtomically(emaFactor);</text>
+
+    <text x="34" y="274" class="t-mono" font-size="11.5" fill="#3c4043">  }</text>
+
+    <!-- Inline Diff Annotation Box -->
+    <rect x="34" y="302" width="380" height="86" rx="10" fill="#ffffff" stroke="#1a73e8" stroke-width="1"/>
+    <text x="48" y="326" class="t-sans" font-size="12" font-weight="600" fill="#174ea6">行内批注 · L115</text>
+    <text x="48" y="348" class="t-sans" font-size="12.5" fill="#202124">已确认写入 ~/.xhlcli/state/budget.json 走原子重命名。</text>
+    <text x="48" y="372" class="t-mono" font-size="11.5" fill="#5f6368">Side-Git 冲突校验：工作区无外部手动修改冲突</text>
+
+    <!-- Bottom Info -->
+    <rect x="20" y="508" width="408" height="80" rx="12" fill="#e8f0fe"/>
+    <text x="36" y="534" class="t-sans" font-size="12.5" font-weight="700" fill="#174ea6">Side-Git 隔离保护已生效</text>
+    <text x="36" y="556" class="t-sans" font-size="12" fill="#174ea6">快照独立存于 ~/.xhlcli/snapshots/，不修改原项目 .git</text>
+    <text x="36" y="574" class="t-mono" font-size="11.5" fill="#174ea6">commit: pre-turn-react-04 (ready for undo)</text>
+  </g>
+</svg>

@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">XhlCLI 四层技术架构总览</title>
+  <desc id="arch-desc">展示 XhlCLI 从入口层、核心执行层、扩展能力层到基础设施与观测层的完整四层单向依赖架构。</desc>
+  <defs>
+    <style>
+      .t-sans { font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+      .t-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .layer-card { fill: #ffffff; stroke: #dadce0; stroke-width: 1.2; }
+      .sub-card { fill: #f8f9fa; stroke: #e8eaed; stroke-width: 1; }
+      .tag-bg { fill: #eef3fc; }
+      .tag-green { fill: #e6f4ea; }
+      .tag-amber { fill: #fef7e0; }
+      .tag-purple { fill: #f3e8fd; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="860" rx="20" fill="#f8f9fa"/>
+
+  <!-- Header -->
+  <text x="44" y="54" class="t-sans" font-size="24" font-weight="700" fill="#202124" letter-spacing="-0.4">XhlCLI 四层技术架构总览</text>
+  <text x="44" y="80" class="t-sans" font-size="13.5" fill="#5f6368">单向依赖分层：入口层 → 核心执行层 → 扩展能力层 → 基础设施与观测（领域层不反向依赖 UI、HTTP 或数据库实现）</text>
+
+  <!-- Legend -->
+  <g transform="translate(866, 40)">
+    <rect x="0" y="0" width="10" height="10" rx="3" fill="#1a73e8"/>
+    <text x="16" y="10" class="t-sans" font-size="12.5" font-weight="600" fill="#3c4043">入口与宿主</text>
+    <rect x="96" y="0" width="10" height="10" rx="3" fill="#188038"/>
+    <text x="112" y="10" class="t-sans" font-size="12.5" font-weight="600" fill="#3c4043">核心引擎</text>
+    <rect x="180" y="0" width="10" height="10" rx="3" fill="#e37400"/>
+    <text x="196" y="10" class="t-sans" font-size="12.5" font-weight="600" fill="#3c4043">扩展协作</text>
+    <rect x="264" y="0" width="10" height="10" rx="3" fill="#7627bb"/>
+    <text x="280" y="10" class="t-sans" font-size="12.5" font-weight="600" fill="#3c4043">基础与观测</text>
+  </g>
+
+  <!-- ==================== LAYER 1: ENTRYPOINTS ==================== -->
+  <g transform="translate(40, 104)">
+    <rect width="1200" height="148" rx="16" class="layer-card"/>
+    <rect x="0" y="14" width="5" height="120" rx="2.5" fill="#1a73e8"/>
+
+    <text x="26" y="68" class="t-sans" font-size="16" font-weight="700" fill="#202124">1. 入口层</text>
+    <text x="26" y="90" class="t-sans" font-size="12.5" fill="#5f6368">Entrypoints</text>
+
+    <!-- Card 1.1 -->
+    <g transform="translate(184, 18)">
+      <rect width="320" height="112" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">macOS 桌面端</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">Electron 45 + React 19 · 私有 JSONL stdio</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">Plan / Diff 划词批注 · 定时任务 · 轨迹面板</text>
+      <rect x="18" y="82" width="186" height="20" rx="5" class="tag-bg"/>
+      <text x="26" y="96" class="t-mono" font-size="11.5" fill="#174ea6">desktop/ · com.xhlcli.desktop</text>
+    </g>
+
+    <!-- Card 1.2 -->
+    <g transform="translate(520, 18)">
+      <rect width="320" height="112" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">CLI 交互终端</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">JLine 4 状态栏 · Inline / Plain 双模渲染</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">Tab 指令补全 · 管道友好输出 · 历史记录</text>
+      <rect x="18" y="82" width="112" height="20" rx="5" class="tag-bg"/>
+      <text x="26" y="96" class="t-mono" font-size="11.5" fill="#174ea6">cli/ · render/</text>
+    </g>
+
+    <!-- Card 1.3 -->
+    <g transform="translate(856, 18)">
+      <rect width="324" height="112" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">运行时与后台任务</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">127.0.0.1 Runtime HTTP/SSE 游标事件流</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">SQLite 只读任务队列 · IANA 时区每日调度</text>
+      <rect x="18" y="82" width="184" height="20" rx="5" class="tag-bg"/>
+      <text x="26" y="96" class="t-mono" font-size="11.5" fill="#174ea6">runtime/api · runtime/task</text>
+    </g>
+  </g>
+
+  <!-- Connector 1 -> 2 -->
+  <text x="640" y="274" text-anchor="middle" class="t-sans" font-size="12" fill="#5f6368">▼ Command / UserInput（上行回传不可变 RunEvent 与审批请求）</text>
+
+  <!-- ==================== LAYER 2: CORE ENGINE ==================== -->
+  <g transform="translate(40, 286)">
+    <rect width="1200" height="156" rx="16" class="layer-card"/>
+    <rect x="0" y="14" width="5" height="128" rx="2.5" fill="#188038"/>
+
+    <text x="26" y="72" class="t-sans" font-size="16" font-weight="700" fill="#202124">2. 核心执行层</text>
+    <text x="26" y="94" class="t-sans" font-size="12.5" fill="#5f6368">Core Engine</text>
+
+    <!-- Card 2.1 -->
+    <g transform="translate(184, 18)">
+      <rect width="237" height="120" rx="12" class="sub-card"/>
+      <text x="16" y="29" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">Agent 主循环</text>
+      <text x="16" y="50" class="t-sans" font-size="12" fill="#5f6368">ReAct · Plan DAG 拓扑调度</text>
+      <text x="16" y="68" class="t-sans" font-size="12" fill="#5f6368">读读共享 / 读写互斥有界并发</text>
+      <text x="16" y="86" class="t-sans" font-size="12" fill="#5f6368">死循环检测与重复熔断</text>
+      <rect x="16" y="94" width="126" height="19" rx="5" class="tag-green"/>
+      <text x="24" y="107" class="t-mono" font-size="11" fill="#137333">agent/ · parallel/</text>
+    </g>
+
+    <!-- Card 2.2 -->
+    <g transform="translate(437, 18)">
+      <rect width="237" height="120" rx="12" class="sub-card"/>
+      <text x="16" y="29" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">多模型抽象层</text>
+      <text x="16" y="50" class="t-sans" font-size="12" fill="#5f6368">DeepSeek / OpenAI / Anthropic</text>
+      <text x="16" y="68" class="t-sans" font-size="12" fill="#5f6368">本地 Ollama · 推理强度调节</text>
+      <text x="16" y="86" class="t-sans" font-size="12" fill="#5f6368">图片白底压缩 · 非视觉零 400</text>
+      <rect x="16" y="94" width="102" height="19" rx="5" class="tag-green"/>
+      <text x="24" y="107" class="t-mono" font-size="11" fill="#137333">llm/ · image/</text>
+    </g>
+
+    <!-- Card 2.3 -->
+    <g transform="translate(690, 18)">
+      <rect width="237" height="120" rx="12" class="sub-card"/>
+      <text x="16" y="29" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">统一工具管线</text>
+      <text x="16" y="50" class="t-sans" font-size="12" fill="#5f6368">Schema 校验 → 硬策略拦截</text>
+      <text x="16" y="68" class="t-sans" font-size="12" fill="#5f6368">HITL 审批 → 执行 → 预算截断</text>
+      <text x="16" y="86" class="t-sans" font-size="12" fill="#5f6368">本地工具与 MCP 同等审计</text>
+      <rect x="16" y="94" width="154" height="19" rx="5" class="tag-green"/>
+      <text x="24" y="107" class="t-mono" font-size="11" fill="#137333">tool/ · web/ · browser/</text>
+    </g>
+
+    <!-- Card 2.4 -->
+    <g transform="translate(943, 18)">
+      <rect width="237" height="120" rx="12" class="sub-card"/>
+      <text x="16" y="29" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">混合上下文管理</text>
+      <text x="16" y="50" class="t-sans" font-size="12" fill="#5f6368">TokenBudget EMA 动态校准</text>
+      <text x="16" y="68" class="t-sans" font-size="12" fill="#5f6368">零 LLM 旧观察折叠与归档</text>
+      <text x="16" y="86" class="t-sans" font-size="12" fill="#5f6368">分批滚动摘要 · 可选 Headroom</text>
+      <rect x="16" y="94" width="76" height="19" rx="5" class="tag-green"/>
+      <text x="24" y="107" class="t-mono" font-size="11" fill="#137333">context/</text>
+    </g>
+  </g>
+
+  <!-- Connector 2 -> 3 -->
+  <text x="640" y="464" text-anchor="middle" class="t-sans" font-size="12" fill="#5f6368">▼ 按需注入上下文记忆、多角色编排与外部 MCP / Skill 能力</text>
+
+  <!-- ==================== LAYER 3: EXTENSIONS ==================== -->
+  <g transform="translate(40, 476)">
+    <rect width="1200" height="148" rx="16" class="layer-card"/>
+    <rect x="0" y="14" width="5" height="120" rx="2.5" fill="#e37400"/>
+
+    <text x="26" y="68" class="t-sans" font-size="16" font-weight="700" fill="#202124">3. 扩展能力层</text>
+    <text x="26" y="90" class="t-sans" font-size="12.5" fill="#5f6368">Extensions</text>
+
+    <!-- Card 3.1 -->
+    <g transform="translate(184, 18)">
+      <rect width="320" height="112" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">记忆与代码库 RAG</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">项目 / 全局长期记忆保存与按需召回</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">JavaParser AST 切分 · SQLite 混合检索</text>
+      <rect x="18" y="82" width="114" height="20" rx="5" class="tag-amber"/>
+      <text x="26" y="96" class="t-mono" font-size="11.5" fill="#b06000">memory/ · rag/</text>
+    </g>
+
+    <!-- Card 3.2 -->
+    <g transform="translate(520, 18)">
+      <rect width="320" height="112" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">多 Agent 协同团队</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">1+2+1 架构：Planner / Worker 池 / Reviewer</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">Planner 与 Reviewer 强制禁工具 · 50% 重规划</text>
+      <rect x="18" y="82" width="104" height="20" rx="5" class="tag-amber"/>
+      <text x="26" y="96" class="t-mono" font-size="11.5" fill="#b06000">team/ · plan/</text>
+    </g>
+
+    <!-- Card 3.3 -->
+    <g transform="translate(856, 18)">
+      <rect width="324" height="112" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">MCP 协议与技能系统</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">MCP 2024-11-05 (Stdio / HTTP) 动态热更新</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">三层 SKILL.md 覆盖 · 8 层不可变安全提示词</text>
+      <rect x="18" y="82" width="152" height="20" rx="5" class="tag-amber"/>
+      <text x="26" y="96" class="t-mono" font-size="11.5" fill="#b06000">mcp/ · skill/ · prompt/</text>
+    </g>
+  </g>
+
+  <!-- Connector 3 -> 4 -->
+  <text x="640" y="646" text-anchor="middle" class="t-sans" font-size="12" fill="#5f6368">▼ 统一贯穿执行追踪、硬策略安全围栏与本地无损快照</text>
+
+  <!-- ==================== LAYER 4: INFRASTRUCTURE & OBSERVABILITY (COMPLETE) ==================== -->
+  <g transform="translate(40, 658)">
+    <rect width="1200" height="162" rx="16" class="layer-card"/>
+    <rect x="0" y="14" width="5" height="134" rx="2.5" fill="#7627bb"/>
+
+    <text x="26" y="70" class="t-sans" font-size="16" font-weight="700" fill="#202124">4. 基础设施与观测</text>
+    <text x="26" y="92" class="t-sans" font-size="12.5" fill="#5f6368">Infrastructure &amp;</text>
+    <text x="26" y="109" class="t-sans" font-size="12.5" fill="#5f6368">Observability</text>
+
+    <!-- Card 4.1 -->
+    <g transform="translate(184, 18)">
+      <rect width="320" height="126" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">/trace 双轨可观测性</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">SQLite WAL 索引 (index.db) + 0600 JSONL</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">单线程异步写队列自动降级 · 关联 AuditLog</text>
+      <text x="18" y="90" class="t-sans" font-size="12.5" fill="#5f6368">四问显微镜与二次脱敏 MD / JSON 报告导出</text>
+      <rect x="18" y="99" width="118" height="20" rx="5" class="tag-purple"/>
+      <text x="26" y="113" class="t-mono" font-size="11.5" fill="#681da8">trace/ · audit/</text>
+    </g>
+
+    <!-- Card 4.2 -->
+    <g transform="translate(520, 18)">
+      <rect width="320" height="126" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">多层安全与审计围栏</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">PathGuard 路径越界拦截 · CommandGuard 黑名单</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">SSRF NetworkPolicy · 敏感网页强制审批</text>
+      <text x="18" y="90" class="t-sans" font-size="12.5" fill="#5f6368">凭据 / Token / 图片 Base64 递归脱敏</text>
+      <rect x="18" y="99" width="136" height="20" rx="5" class="tag-purple"/>
+      <text x="26" y="113" class="t-mono" font-size="11.5" fill="#681da8">security/ · guard/</text>
+    </g>
+
+    <!-- Card 4.3 -->
+    <g transform="translate(856, 18)">
+      <rect width="324" height="126" rx="12" class="sub-card"/>
+      <text x="18" y="30" class="t-sans" font-size="14.5" font-weight="700" fill="#202124">Side-Git 隔离快照与持久化</text>
+      <text x="18" y="52" class="t-sans" font-size="12.5" fill="#5f6368">纯 Java JGit 独立存于 ~/.xhlcli/snapshots/</text>
+      <text x="18" y="71" class="t-sans" font-size="12.5" fill="#5f6368">零污染原项目 .git · 恢复前自动冲突校验</text>
+      <text x="18" y="90" class="t-sans" font-size="12.5" fill="#5f6368">本地配置 ~/.xhlcli/config.json · 原子写盘</text>
+      <rect x="18" y="99" width="144" height="20" rx="5" class="tag-purple"/>
+      <text x="26" y="113" class="t-mono" font-size="11.5" fill="#681da8">snapshot/ · config/</text>
+    </g>
+  </g>
+</svg>

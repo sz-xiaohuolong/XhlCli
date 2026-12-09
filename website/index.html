@@ -3,408 +3,624 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>XhlCLI - 极简、确定性、高弹性的自主编程 Agent CLI</title>
-  <meta name="description" content="XhlCLI 是为专业研发打造的自主编程 Agent 终端。具备 Multi-Agent 专职协作、SideGit 物理隔离快照还原、后台持久化任务队列、多模态视觉防御护栏与四层 Token 压缩引擎。">
-  <meta name="theme-color" content="#090a0f">
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="css/main.css">
-  <link rel="stylesheet" href="css/terminal.css">
+  <title>XhlCLI | 本机运行的 AI 编程助手，桌面与终端合二为一</title>
+  <meta name="description" content="XhlCLI 是本机优先的 AI 编程助手，提供 macOS 桌面应用与 CLI 终端双入口，共用 Java 21 执行引擎，内置 Side-Git 隔离快照、/plan 计划批注、/team 多智能体协作与 /trace 全链路轨迹排查。">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="XhlCLI | 本机运行的 AI 编程助手">
+  <meta property="og:description" content="macOS 桌面端与 CLI 终端共用同一套 Java 21 引擎，内置隔离快照撤回、计划批注与 /trace 全链路可观测性。">
+  <meta property="og:image" content="assets/art/cpa-ecosystem-clean.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scrollbar-gutter: stable; scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: #ffffff;
+      color: #202124;
+      font-family: "Plus Jakarta Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      font-size: 1.0625rem;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+  </style>
+  <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
+  <a href="#main-heading" class="skip-link visually-hidden" data-i18n="skipLink">跳至正文内容</a>
 
-  <!-- Navigation Header -->
-  <header class="header">
-    <div class="container nav">
-      <div class="logo-group">
-        <svg class="logo-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="24" cy="24" r="22" fill="#12151E" stroke="#1E2332" stroke-width="2"/>
-          <path d="M24 8C24 8 16 16 16 26C16 31.5 20.5 36 24 36C27.5 36 32 31.5 32 26C32 16 24 8 24 8Z" fill="#F97316"/>
-          <path d="M24 16C24 16 19 21 19 27C19 30.5 21.5 33 24 33C26.5 33 29 30.5 29 27C29 21 24 16 24 16Z" fill="#FDBA74"/>
-          <path d="M24 24C24 24 22 26.5 22 28.5C22 30 23 31 24 31C25 31 26 30 26 28.5C26 26.5 24 24 24 24Z" fill="#FFFFFF"/>
-        </svg>
-        <span>XhlCLI</span>
-        <span class="badge-version">v1.0.0</span>
-      </div>
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <a class="site-brand" href="#top" aria-label="XhlCLI 首页" data-i18n-aria="brandAria">
+        <img class="brand-mark" src="assets/xhlcli-logo.png" alt="" width="30" height="30" decoding="async">
+        <span class="brand-wordmark">XhlCLI</span>
+      </a>
 
-      <nav class="nav-links">
-        <a href="#terminal" class="nav-link">交互演练</a>
-        <a href="#features" class="nav-link">核心架构</a>
-        <a href="#commands" class="nav-link">指令速查</a>
-        <a href="#proofs" class="nav-link">质量指标</a>
-        <a href="https://github.com/sz-xiaohuolong/XhlCli" target="_blank" rel="noopener" class="nav-link">文档</a>
+      <nav class="site-nav" aria-label="主导航" data-i18n-aria="navAria">
+        <button
+          class="menu-button"
+          id="menuButton"
+          type="button"
+          popovertarget="site-menu"
+          popovertargetaction="toggle"
+          aria-controls="site-menu"
+        >
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+          <span data-i18n="navMenu">菜单</span>
+        </button>
+
+        <ul id="site-menu" class="site-menu" popover="auto">
+          <li><a href="#workbench" data-i18n="navWorkbench">实景体验</a></li>
+          <li><a href="#capabilities" data-i18n="navCapabilities">核心能力</a></li>
+          <li><a href="#architecture" data-i18n="navArchitecture">架构与安全</a></li>
+          <li><a href="#commands" data-i18n="navCommands">指令速查</a></li>
+          <li><a href="#quickstart" data-i18n="navQuickstart">快速上手</a></li>
+          <li>
+            <a class="nav-external" href="https://github.com/sz-xiaohuolong/XhlCli" target="_blank" rel="noopener noreferrer">
+              <span>GitHub</span>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 17L17 7"></path>
+                <path d="M8 7h9v9"></path>
+              </svg>
+            </a>
+          </li>
+        </ul>
       </nav>
 
-      <div class="nav-actions">
-        <a href="https://github.com/sz-xiaohuolong/XhlCli" target="_blank" rel="noopener" class="btn-github">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-          </svg>
-          <span>GitHub</span>
-        </a>
+      <div class="header-utils">
+        <div class="lang-switch" role="group" aria-label="切换语言" data-i18n-aria="langSwitchAria">
+          <button type="button" class="lang-option" data-lang="zh-CN" aria-pressed="true">中文</button>
+          <button type="button" class="lang-option" data-lang="en" aria-pressed="false">EN</button>
+        </div>
       </div>
     </div>
+    <div class="scroll-progress-bar" aria-hidden="true"></div>
   </header>
 
-  <!-- Hero Section -->
-  <section class="hero-section">
-    <div class="container">
-      <h1 class="hero-title">
-        为专业工程师打造的<br>自主编程 Agent CLI
-      </h1>
-      <p class="hero-subtitle">
-        极简、确定性、高弹性。集成 Multi-Agent 专职协作管线、SideGit 物理隔离快照还原、后台持久化任务引擎与视觉防御护栏。
-      </p>
-
-      <!-- Quick Install Bar -->
-      <div class="install-widget">
-        <div class="install-tabs">
-          <button class="install-tab active" data-install="curl">macOS / Linux</button>
-          <button class="install-tab" data-install="brew">Homebrew</button>
-          <button class="install-tab" data-install="powershell">Windows</button>
-          <button class="install-tab" data-install="source">源码构建</button>
-        </div>
-        <div class="install-cmd-row">
-          <div class="cmd-text">
-            <span class="cmd-prompt">$</span><span id="installCommandText">curl -fsSL https://raw.githubusercontent.com/sz-xiaohuolong/XhlCli/main/install.sh | bash</span>
-          </div>
-          <button class="btn-copy" id="installCopyBtn" title="复制安装命令">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-            </svg>
-            <span>复制</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="hero-cta-group">
-        <a href="#terminal" class="btn-primary">
-          <span>交互演练体验</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-            <polyline points="12 5 19 12 12 19"></polyline>
-          </svg>
-        </a>
-        <a href="#features" class="btn-secondary">
-          <span>架构全景</span>
-        </a>
-      </div>
-
-      <!-- Live Terminal Simulator (Hero Core) -->
-      <div class="terminal-wrapper" id="terminal">
-        <div class="terminal-titlebar">
-          <div class="terminal-controls">
-            <span class="t-dot t-dot-red"></span>
-            <span class="t-dot t-dot-yellow"></span>
-            <span class="t-dot t-dot-green"></span>
-          </div>
-          <div class="terminal-title">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="4 17 10 11 4 5"></polyline>
-              <line x1="12" y1="19" x2="20" y2="19"></line>
-            </svg>
-            <span>xhlcli session - JLine 4 Interactive Terminal</span>
-          </div>
-          <button class="btn-replay" id="termReplayBtn" title="重新播放打字动效">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="1 4 1 10 7 10"></polyline>
-              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-            </svg>
-            <span>重播</span>
-          </button>
-        </div>
-
-        <!-- Scenario Switcher -->
-        <div class="terminal-scenarios">
-          <button class="term-tab active" data-scenario="team">
-            <span>/team 多智能体流水线</span>
-            <span class="scenario-tag">Phase 15</span>
-          </button>
-          <button class="term-tab" data-scenario="restore">
-            <span>/restore 隔离快照恢复</span>
-            <span class="scenario-tag">Phase 16</span>
-          </button>
-          <button class="term-tab" data-scenario="vision">
-            <span>@image 视觉防御护栏</span>
-            <span class="scenario-tag">Phase 17B</span>
-          </button>
-          <button class="term-tab" data-scenario="task">
-            <span>/task 后台持久化与 API</span>
-            <span class="scenario-tag">Phase 17A</span>
-          </button>
-        </div>
-
-        <!-- Viewport -->
-        <div class="terminal-screen" id="terminalBody">
-          <!-- Rendered dynamically by app.js -->
-        </div>
-
-        <!-- JLine 4 Dynamic Status Bar -->
-        <div class="jline-status-bar">
-          <div class="status-left">
-            <span>Mode: <span class="status-badge badge-team" id="termBadge">TEAM</span></span>
-            <span>Status: <span class="status-val" id="termStatus">Collaborating</span></span>
-            <span>Model: <span class="status-val" id="termModel">claude-3-5-sonnet</span></span>
-          </div>
-          <div class="status-right">
-            <span>Tokens: <span class="status-val" id="termTokens">4,210 tokens</span></span>
-            <span>Subsystems: <span class="status-val" id="termExt">MCP: 3 | Skills: 8</span></span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Bento Architecture Grid -->
-  <section class="section" id="features">
-    <div class="container">
-      <div class="section-header">
-        <h2 class="section-title">为苛刻的工程质量与确定性而生</h2>
-        <p class="section-desc">
-          告别黑盒与失控变更。XhlCLI 将编译原理、图论调度与 Git 隔离深度融合于 Java 核心。
+  <main id="top">
+    <!-- Hero & HD Vector Showcase Stage -->
+    <section class="hero-band">
+      <div class="container hero-header">
+        <h1 id="main-heading" class="hero-title" tabindex="-1" data-i18n="heroTitle">
+          本机运行的 AI 编程助手，桌面与终端合二为一
+        </h1>
+        <p class="hero-subtitle" data-i18n="heroSubtitle">
+          共用同一套 Java 21 执行引擎，支持隔离快照撤回、计划批注与全链路轨迹排查。
         </p>
-      </div>
-
-      <div class="bento-grid">
-        <!-- Bento 1: Multi-Agent Team (Span 2) -->
-        <div class="bento-card col-span-2">
-          <div class="bento-icon-box">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        <div class="hero-action">
+          <a class="cta-primary" href="#quickstart">
+            <span data-i18n="heroCta">立即安装体验</span>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14"></path>
+              <path d="M13 6l6 6-6 6"></path>
             </svg>
-          </div>
-          <h3 class="bento-title">Multi-Agent 专职协作管线</h3>
-          <p class="bento-text">
-            采用标准 1+2+1 专职架构（Planner 规划师、有界并发 Workers 编码员、专职独立 Reviewer 审查员）。基于 Kahn 拓扑排序算法生成无环任务批次，确保依赖前置就绪与严格质量门禁。
-          </p>
-          <div class="code-slice">
-<span class="cm">// TeamOrchestrator.java - 有界拓扑批次调度</span>
-<span class="kw">List</span>&lt;TaskBatch&gt; batches = dagPlanner.<span class="fn">planBatches</span>(tasks);
-<span class="kw">for</span> (TaskBatch batch : batches) {
-    batch.<span class="fn">executeParallel</span>(workerPool, <span class="kw">maxConcurrency</span> = <span class="str">2</span>);
-}
-ReviewVerdict verdict = reviewer.<span class="fn">audit</span>(handoffPacket);
-<span class="kw">if</span> (verdict.<span class="fn">isApproved</span>()) workspace.<span class="fn">commitAtomically</span>();
-          </div>
-        </div>
-
-        <!-- Bento 2: SideGit Snapshot -->
-        <div class="bento-card">
-          <div class="bento-icon-box">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-              <path d="M3 3v5h5"></path>
-              <path d="M12 7v5l4 2"></path>
-            </svg>
-          </div>
-          <h3 class="bento-title">SideGit 隔离保护快照</h3>
-          <p class="bento-text">
-            在 <code style="color:var(--flame)">.xhlcli/snapshots.git</code> 独立裸仓库中物理存储每轮变更，纯 Java JGit 引擎驱动。误删、编译破坏毫秒级原子回滚，主仓库 Git 目录 100% 零污染。
-          </p>
-          <div class="code-slice">
-<span class="cm">// 物理隔离与纯内存还原</span>
-SnapshotRef ref = sideGit.<span class="fn">createPreTurnSnapshot</span>();
-<span class="cm">// 发生误删或编译错误时</span>
-snapshotService.<span class="fn">revertTo</span>(ref.<span class="fn">getCommitId</span>());
-<span class="cm">// HEAD / index 原样物理恢复</span>
-          </div>
-        </div>
-
-        <!-- Bento 3: Durable Task Manager -->
-        <div class="bento-card">
-          <div class="bento-icon-box">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
-              <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
-              <line x1="6" y1="6" x2="6.01" y2="6"></line>
-              <line x1="6" y1="18" x2="6.01" y2="18"></line>
-            </svg>
-          </div>
-          <h3 class="bento-title">后台持久任务与 Runtime API</h3>
-          <p class="bento-text">
-            重型任务与跨模块扫描放入 SQLite 持久队列。集成本地高安全 127.0.0.1 HTTP/SSE 服务，支持断网重连、断点恢复与精准游标事件回放。
-          </p>
-          <div class="code-slice">
-<span class="cm">// GET /v1/threads/{id}/events?after=42</span>
-HTTP/1.1 200 OK
-Content-Type: text/event-stream
-
-data: {<span class="str">"cursor"</span>: 43, <span class="str">"type"</span>: <span class="str">"TaskProgress"</span>}
-          </div>
-        </div>
-
-        <!-- Bento 4: Vision Guardrails (Span 2) -->
-        <div class="bento-card col-span-2">
-          <div class="bento-icon-box">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <circle cx="8.5" cy="8.5" r="1.5"></circle>
-              <polyline points="21 15 16 10 5 21"></polyline>
-            </svg>
-          </div>
-          <h3 class="bento-title">多模态预处理与视觉防御护栏</h3>
-          <p class="bento-text">
-            内置智能图像预处理管线：Alpha Flatten 纯白底色合成消除穿透；Bicubic 双三次插值保真缩放；注入真实比例坐标元信息。当目标 Provider 为纯文本模型（如 DeepSeek-V3）时，护栏自动剥离图像数据并优雅降级，杜绝 400 Bad Request 崩溃。
-          </p>
-          <div class="code-slice">
-<span class="cm">// ImageProcessor.java - 透明通道消除与等比重采样</span>
-BufferedImage flattened = <span class="fn">flattenAlphaToWhite</span>(rawImage);
-BufferedImage scaled = <span class="fn">resizeBicubic</span>(flattened, <span class="str">2000</span>, <span class="str">2000</span>);
-<span class="cm">// 视觉护栏拦截并保护纯文本 Provider</span>
-<span class="kw">if</span> (!modelConfig.<span class="fn">isSupportsVision</span>()) {
-    request.<span class="fn">degradeToTextSummary</span>(metadata); <span class="cm">// 杜绝 API 400 崩溃</span>
-}
-          </div>
-        </div>
-
-        <!-- Bento 5: 4-Tier Token Budget -->
-        <div class="bento-card">
-          <div class="bento-icon-box">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
-              <polyline points="2 17 12 22 22 17"></polyline>
-              <polyline points="2 12 12 17 22 12"></polyline>
-            </svg>
-          </div>
-          <h3 class="bento-title">四层渐进式 Token 预算</h3>
-          <p class="bento-text">
-            系统分区配额管理 + AST 语义代码剪枝 + LRU 读写缓存 + 滑动窗口语义摘要。长达数十轮代码重构仍能保持上下文紧凑，精准命中大模型注意力区间。
-          </p>
-        </div>
-
-        <!-- Bento 6: Native & Fast JVM -->
-        <div class="bento-card">
-          <div class="bento-icon-box">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-            </svg>
-          </div>
-          <h3 class="bento-title">毫秒级极速响应与零外部依赖</h3>
-          <p class="bento-text">
-            基于标准 Java 21 与 GraalVM 设计，内置单文件 Fat JAR 或原生二进制分发。无需预装 Python、Node.js 运行时或重型容器，开箱即用。
-          </p>
+          </a>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- Interactive Command Cheat Sheet -->
-  <section class="section command-section" id="commands">
+      <div class="container stage-shell" id="workbench">
+        <div class="stage-tabs" data-tabs-root="workbench">
+          <div class="tablist-scroller" focusgroup="tablist nomemory" role="tablist" aria-label="产品实景视图" data-i18n-aria="workbenchTabsAria">
+            <button type="button" role="tab" id="tab-desktop" aria-selected="true" focusgroupstart data-panel="panel-desktop" data-i18n="tabDesktop">macOS 桌面端</button>
+            <button type="button" role="tab" id="tab-trace" aria-selected="false" data-panel="panel-trace" data-i18n="tabTrace">/trace 轨迹时间线</button>
+            <button type="button" role="tab" id="tab-plan" aria-selected="false" data-panel="panel-plan" data-i18n="tabPlan">/plan 计划批注</button>
+            <button type="button" role="tab" id="tab-cli" aria-selected="false" data-panel="panel-cli" data-i18n="tabCli">CLI 交互演练</button>
+          </div>
+
+          <div class="stage-panels">
+            <!-- Panel 1: macOS Desktop HD SVG -->
+            <div role="tabpanel" id="panel-desktop" aria-labelledby="tab-desktop" tabindex="0">
+              <div class="stage-surface">
+                <figure class="screen-figure">
+                  <button type="button" class="zoom-trigger" data-zoom-src="assets/svg/desktop-workspace.svg" data-zoom-caption-key="captionDesktop" aria-label="放大查看 macOS 桌面端矢量界面" data-i18n-aria="zoomDesktopAria">
+                    <img src="assets/svg/desktop-workspace.svg" alt="XhlCLI macOS 桌面端：左侧按项目组织会话，中间展示流式工具执行记录，右侧审阅本轮文件差异与撤销" data-i18n-alt="altDesktop" width="1280" height="780" fetchpriority="high" loading="eager" decoding="async">
+                  </button>
+                  <figcaption class="screen-caption">
+                    <span data-i18n="captionDesktop">macOS 桌面端工作台：左侧按项目组织会话，中间展示工具调用与审批记录，右侧审阅本轮文件 Diff 并支持冲突保护撤销。</span>
+                    <span class="zoom-hint" data-i18n="zoomHint">点击放大查看矢量高清图</span>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <!-- Panel 2: /trace Timeline HD SVG -->
+            <div role="tabpanel" id="panel-trace" aria-labelledby="tab-trace" hidden="until-found">
+              <div class="stage-surface">
+                <figure class="screen-figure">
+                  <button type="button" class="zoom-trigger" data-zoom-src="assets/svg/desktop-trace.svg" data-zoom-caption-key="captionTrace" aria-label="放大查看 /trace 执行轨迹矢量图" data-i18n-aria="zoomTraceAria">
+                    <img src="assets/svg/desktop-trace.svg" alt="XhlCLI 桌面端 /trace 轨迹时间线，展示首字延迟、Token 用量与 CONTEXT/LLM/TOOL 层级 Span 及单步四问显微镜" data-i18n-alt="altTrace" width="1280" height="780" loading="lazy" decoding="async">
+                  </button>
+                  <figcaption class="screen-caption">
+                    <span data-i18n="captionTrace">/trace 轨迹时间线与四问显微镜：清晰展示每轮迭代、首字延迟（TTFT）、Token 消耗与层级 Span，支持一键导出脱敏报告。</span>
+                    <span class="zoom-hint" data-i18n="zoomHint">点击放大查看矢量高清图</span>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <!-- Panel 3: /plan Review HD SVG -->
+            <div role="tabpanel" id="panel-plan" aria-labelledby="tab-plan" hidden="until-found">
+              <div class="stage-surface">
+                <figure class="screen-figure">
+                  <button type="button" class="zoom-trigger" data-zoom-src="assets/svg/desktop-plan.svg" data-zoom-caption-key="captionPlan" aria-label="放大查看 /plan 计划审阅矢量图" data-i18n-aria="zoomPlanAria">
+                    <img src="assets/svg/desktop-plan.svg" alt="XhlCLI /plan 结构化计划审阅界面，支持划词批注、红线删除与确认后执行" data-i18n-alt="altPlan" width="1280" height="780" loading="lazy" decoding="async">
+                  </button>
+                  <figcaption class="screen-caption">
+                    <span data-i18n="captionPlan">/plan 计划确认界面：先输出结构化执行步骤，人工划词批注或红线删改后再放行；即使开启自动审批也不会绕过计划确认。</span>
+                    <span class="zoom-hint" data-i18n="zoomHint">点击放大查看矢量高清图</span>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+
+            <!-- Panel 4: Live Interactive CLI Simulator -->
+            <div role="tabpanel" id="panel-cli" aria-labelledby="tab-cli" hidden="until-found">
+              <div class="stage-surface">
+                <div class="cli-workbench">
+                  <div class="cli-toolbar">
+                    <div class="segmented-control" role="radiogroup" aria-label="选择终端演练场景" data-i18n-aria="cliScenarioAria">
+                      <button type="button" class="seg-item" role="radio" aria-checked="true" data-scenario="trace" data-i18n="scenTrace">/trace 排障</button>
+                      <button type="button" class="seg-item" role="radio" aria-checked="false" data-scenario="team" data-i18n="scenTeam">/team 协作</button>
+                      <button type="button" class="seg-item" role="radio" aria-checked="false" data-scenario="restore" data-i18n="scenRestore">/restore 回滚</button>
+                      <button type="button" class="seg-item" role="radio" aria-checked="false" data-scenario="vision" data-i18n="scenVision">@image 护栏</button>
+                    </div>
+                    <button type="button" class="text-action" id="cliReplayBtn" data-i18n="cliReplay">重新播放</button>
+                  </div>
+
+                  <div class="console-window">
+                    <div class="console-chrome">
+                      <span class="console-title" id="consoleTitle">xhlcli · JLine 4 Interactive Session</span>
+                      <span class="console-meta" id="consoleMeta">Model: deepseek-v4-flash · Local Workspace</span>
+                    </div>
+                    <div class="console-body" id="consoleBody" aria-live="off"></div>
+                    <div class="console-status">
+                      <span id="consoleMode">MODE: TRACE</span>
+                      <span id="consoleTokens">Tokens: 3,420 · TTFT 640ms</span>
+                      <span id="consoleSubsystems">Side-Git: Ready · MCP: Connected</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Capabilities: Editorial Alternating Bands with Bespoke Illustrations -->
+    <section class="section-band" id="capabilities">
+      <div class="container">
+        <div class="section-intro">
+          <h2 data-i18n="capHeading">可控、可查、本地优先的工程体验</h2>
+          <p data-i18n="capSubheading">
+            把模型执行过程从黑盒变成清晰的本地工作流：动手前先确认，改坏随时撤回，出问题有轨迹可查。
+          </p>
+        </div>
+
+        <!-- Feature Row 1: Side-Git Isolation + gflow Editorial Artwork -->
+        <article class="editorial-row">
+          <div class="editorial-copy">
+            <div class="feature-heading-row">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                  <path d="M12 7v5l3 2"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="featSidegitTitle">隔离快照保护，改动随时安全撤回</h3>
+            </div>
+            <p data-i18n="featSidegitDesc">
+              每轮修改前，Side-Git 自动把工作区状态保存到本机 ~/.xhlcli/snapshots/ 独立仓库中，完全不触碰你项目原有的 .git 历史与暂存区。发现误改或编译失败时，命令行用 /restore 或在桌面端右侧 Diff 面板一键撤回，并在恢复前做冲突检查。
+            </p>
+            <ul class="plain-list">
+              <li data-i18n="featSidegitPt1">零污染原仓库 Git 提交树、分支与暂存区</li>
+              <li data-i18n="featSidegitPt2">桌面端支持本轮文件级 Diff 审阅与行内批注</li>
+              <li data-i18n="featSidegitPt3">恢复前自动建立保护快照并检测外部手动修改冲突</li>
+            </ul>
+          </div>
+          <div class="editorial-visual">
+            <figure class="art-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/art/cpa-sidegit.webp">
+                <img src="assets/art/cpa-sidegit.png" alt="Side-Git 隔离保护视觉示意：左侧原项目 Git 提交树受绿色盾牌保护，右侧蓝色隔离快照库支持一键回滚" data-i18n-alt="altArtSidegit" width="1752" height="897" loading="lazy" decoding="async">
+              </picture>
+              <figcaption class="art-caption" data-i18n="artCaptionSidegit">
+                原仓库 .git 保持原样，所有编辑快照独立保存在 ~/.xhlcli/snapshots/ 并支持冲突校验回滚。
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Feature Row 2: /trace Observability Interactive Inspector -->
+    <section class="section-band section-tinted" id="trace">
+      <div class="container">
+        <article class="editorial-row editorial-row-reverse">
+          <div class="editorial-copy">
+            <div class="feature-heading-row">
+              <span class="feature-icon feature-icon-green" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12h4l3-7 4 14 3-7h4"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="featTraceTitle">全链路 /trace 轨迹，把每一步摊开排查</h3>
+            </div>
+            <p data-i18n="featTraceDesc">
+              后台静默采集 ReAct、Plan 与 Team 全量执行 Span。元数据写入 SQLite WAL 索引库，脱敏正文落在本地 0600 权限 JSONL 日志中。桌面端与 CLI 共用同一份 TraceStore，从列表筛选、时间线到单步四问逐层钻取。
+            </p>
+            <ul class="plain-list">
+              <li data-i18n="featTracePt1">单线程异步写队列，写盘失败自动降级，不阻塞主对话</li>
+              <li data-i18n="featTracePt2">写入与导出前递归脱敏凭据、Authorization 头与图片 Base64</li>
+              <li data-i18n="featTracePt3">对未返回 reasoning_content 的模型如实提示，不伪造思考过程</li>
+            </ul>
+          </div>
+
+          <div class="editorial-visual">
+            <div class="trace-inspector">
+              <div class="segmented-control trace-levels" role="radiogroup" aria-label="选择 /trace 排查层级" data-i18n-aria="traceLevelAria">
+                <button type="button" class="seg-item" role="radio" aria-checked="true" data-trace-level="l0">L0 · list</button>
+                <button type="button" class="seg-item" role="radio" aria-checked="false" data-trace-level="l1">L1 · timeline</button>
+                <button type="button" class="seg-item" role="radio" aria-checked="false" data-trace-level="l2">L2 · step</button>
+                <button type="button" class="seg-item" role="radio" aria-checked="false" data-trace-level="l3">L3 · export</button>
+              </div>
+              <div class="trace-output">
+                <div class="trace-cmd-bar">
+                  <code id="traceCmdText">/trace list --failed</code>
+                </div>
+                <pre class="trace-pre" id="tracePreText"></pre>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Feature Row 3: 1+2+1 Multi-Agent Orchestration + gflow Editorial Artwork -->
+    <section class="section-band">
+      <div class="container">
+        <article class="editorial-row">
+          <div class="editorial-copy">
+            <div class="feature-heading-row">
+              <span class="feature-icon feature-icon-amber" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="5" r="3"></circle>
+                  <circle cx="6" cy="18" r="3"></circle>
+                  <circle cx="18" cy="18" r="3"></circle>
+                  <path d="M10.5 7.5L7.5 15"></path>
+                  <path d="M13.5 7.5L16.5 15"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="featCol1Title">先确认计划，再分角色协同执行</h3>
+            </div>
+            <p data-i18n="featCol1Desc">
+              小改动用 ReAct 直接闭环，复杂重构切到 /plan 或 /team。/plan 生成有向无环图步骤并暂停等待人工批注；/team 采用 Planner（无工具）、Worker 池（持本地工具）与 Reviewer（无工具）1+2+1 协作，无依赖步骤并发执行，失败时按 50% 进度阈值决定局部修补还是重规划。
+            </p>
+            <div class="role-matrix" role="list">
+              <div class="role-item" role="listitem">
+                <span class="role-name">Planner</span>
+                <span class="role-perm" data-i18n="rolePlanner">仅规划与拆解步骤，SubAgent 层强制禁用本地工具</span>
+              </div>
+              <div class="role-item" role="listitem">
+                <span class="role-name">Worker Pool</span>
+                <span class="role-perm" data-i18n="roleWorker">受安全围栏约束，执行代码读写、检索与测试验证</span>
+              </div>
+              <div class="role-item" role="listitem">
+                <span class="role-name">Reviewer</span>
+                <span class="role-perm" data-i18n="roleReviewer">独立审查验收标准与改动质量，强制禁用本地工具</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="editorial-visual">
+            <figure class="art-frame">
+              <picture>
+                <source type="image/webp" srcset="assets/art/cpa-team.webp">
+                <img src="assets/art/cpa-team.png" alt="1+2+1 多智能体协作结构图：顶部 Planner 规划锁定无工具，中间两个 Worker 并发编码，底部 Reviewer 独立审查验收" data-i18n-alt="altArtTeam" width="1536" height="1024" loading="lazy" decoding="async">
+              </picture>
+              <figcaption class="art-caption" data-i18n="artCaptionTeam">
+                Planner 与 Reviewer 强制禁用本地工具权限，仅 Worker 池在安全围栏内读写代码与运行测试。
+              </figcaption>
+            </figure>
+          </div>
+        </article>
+
+        <!-- Ecosystem & Local Engine Wide Feature Showcase -->
+        <article class="engine-banner">
+          <div class="engine-banner-media">
+            <picture>
+              <source type="image/webp" srcset="assets/art/cpa-ecosystem-clean.webp">
+              <img src="assets/art/cpa-ecosystem-clean.png" alt="本机核心引擎生态示意图：左侧桌面应用与终端共同接入本机核心，右侧连接多模型、MCP 协议、技能系统与 SQLite 长期记忆" data-i18n-alt="altArtEngine" width="1752" height="897" loading="lazy" decoding="async">
+            </picture>
+          </div>
+          <div class="engine-banner-copy">
+            <div class="feature-heading-row">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+                  <path d="M9 9h6v6H9z"></path>
+                  <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="featCol2Title">多模型自由切换，开放 MCP 与技能扩展</h3>
+            </div>
+            <p data-i18n="featCol2Desc">
+              统一 LlmClient 适配 DeepSeek、OpenAI、Anthropic 原生接口与本地 Ollama，支持运行时 /model use 动态切换。内置 MCP 2024-11-05（Stdio 与 Streamable HTTP）与三层 SKILL.md 按需加载，配合 EMA 校准的上下文预算、AST+SQLite 代码索引与长期记忆召回，长对话依然稳定。
+            </p>
+            <div class="role-matrix" role="list">
+              <div class="role-item" role="listitem">
+                <span class="role-name" data-i18n="ecoModelsLabel">模型兼容</span>
+                <span class="role-perm" data-i18n="ecoModelsVal">DeepSeek、OpenAI、Anthropic、本地 Ollama 与推理强度调节</span>
+              </div>
+              <div class="role-item" role="listitem">
+                <span class="role-name" data-i18n="ecoMcpLabel">外部生态</span>
+                <span class="role-perm" data-i18n="ecoMcpVal">MCP 2024-11-05 工具/资源热更新，内置 &lt; 用户 &lt; 项目三层 Skill</span>
+              </div>
+              <div class="role-item" role="listitem">
+                <span class="role-name" data-i18n="ecoContextLabel">上下文与记忆</span>
+                <span class="role-perm" data-i18n="ecoContextVal">零 LLM 旧观察折叠、滚动摘要、/save 长期记忆与可选本机 Headroom 压缩</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Architecture & Security Boundaries (Complete 4-Layer HD SVG) -->
+    <section class="section-band section-tinted" id="architecture">
+      <div class="container">
+        <div class="section-intro">
+          <h2 data-i18n="archHeading">清晰分层与不可穿透的安全边界</h2>
+          <p data-i18n="archSubheading">
+            macOS 桌面端、CLI 终端与本地 Runtime API 共享同一套核心引擎，所有本地工具与外部 MCP 工具走同一条安全校验与审计管线。
+          </p>
+        </div>
+
+        <figure class="arch-figure">
+          <button type="button" class="zoom-trigger" data-zoom-src="assets/svg/architecture-overview.svg" data-zoom-caption-key="captionArch" aria-label="放大查看完整四层技术架构矢量图" data-i18n-aria="zoomArchAria">
+            <img src="assets/svg/architecture-overview.svg" alt="XhlCLI 完整四层技术架构总览：1. 入口层、2. 核心执行层、3. 扩展能力层、4. 基础设施与观测层（/trace、多层安全围栏与 Side-Git 隔离快照）" data-i18n-alt="altArch" width="1280" height="860" loading="lazy" decoding="async">
+          </button>
+          <figcaption class="screen-caption">
+            <span data-i18n="captionArch">完整四层技术架构矢量图：单向依赖分层，新增模型不改主循环，新增工具不改模型客户端。</span>
+            <span class="zoom-hint" data-i18n="zoomHint">点击放大查看矢量高清图</span>
+          </figcaption>
+        </figure>
+
+        <div class="principles-grid">
+          <div class="principle-item">
+            <div class="feature-heading-row">
+              <span class="feature-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"></path>
+                  <path d="M9.5 12.5l1.75 1.75 3.75-4"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="prin1Title">审批与硬策略分离</h3>
+            </div>
+            <p data-i18n="prin1Desc">
+              默认按需审批；即使桌面端开启会话级自动审批，PathGuard 路径越界拦截、CommandGuard 危险命令黑名单、SSRF 围栏与 /plan 计划确认依然强制生效。
+            </p>
+          </div>
+          <div class="principle-item">
+            <div class="feature-heading-row">
+              <span class="feature-icon feature-icon-green" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="prin2Title">本地存储，凭据脱敏</h3>
+            </div>
+            <p data-i18n="prin2Desc">
+              会话、记忆、快照与轨迹均存储在本地文件与嵌入式 SQLite，不引入云端强依赖；API Key 不经命令行参数传入，日志与导出报告均自动脱敏。
+            </p>
+          </div>
+          <div class="principle-item">
+            <div class="feature-heading-row">
+              <span class="feature-icon feature-icon-amber" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <path d="M12 7v5l3 2"></path>
+                </svg>
+              </span>
+              <h3 data-i18n="prin3Title">只读后台任务隔离</h3>
+            </div>
+            <p data-i18n="prin3Desc">
+              CLI /task 后台队列与桌面端按 IANA 时区运行的每日定时任务均严格限定在只读分析权限内，不开放写文件、命令执行或外部 MCP 写操作。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Bilingual Command Reference -->
+    <section class="section-band" id="commands">
+      <div class="container">
+        <div class="section-intro">
+          <h2 data-i18n="cmdHeading">斜杠指令速查</h2>
+          <p data-i18n="cmdSubheading">
+            按场景筛选或输入关键字检索，点击任意指令即可复制语法。
+          </p>
+        </div>
+
+        <div class="command-controls">
+          <div class="segmented-control" role="radiogroup" aria-label="按类别筛选指令" data-i18n-aria="cmdFilterAria">
+            <button type="button" class="seg-item" role="radio" aria-checked="true" data-cat="all" data-i18n="catAll">全部</button>
+            <button type="button" class="seg-item" role="radio" aria-checked="false" data-cat="workflow" data-i18n="catWorkflow">规划与协作</button>
+            <button type="button" class="seg-item" role="radio" aria-checked="false" data-cat="trace" data-i18n="catTrace">轨迹与快照</button>
+            <button type="button" class="seg-item" role="radio" aria-checked="false" data-cat="context" data-i18n="catContext">记忆与检索</button>
+            <button type="button" class="seg-item" role="radio" aria-checked="false" data-cat="ext" data-i18n="catExt">模型与扩展</button>
+          </div>
+
+          <div class="search-field">
+            <label for="cmdSearchInput" class="visually-hidden" data-i18n="cmdSearchLabel">搜索斜杠指令</label>
+            <svg class="search-svg" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <input id="cmdSearchInput" type="search" autocomplete="off" placeholder="搜索 /trace、/plan、/mcp..." data-i18n-placeholder="cmdSearchPlaceholder">
+            <span class="cmd-count" id="cmdCount" aria-live="polite">14 / 14</span>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="cmd-table-caption" class="table-wrapper">
+          <table class="cmd-table" id="cmdTable">
+            <caption id="cmd-table-caption" class="visually-hidden" data-i18n="cmdTableCaption">XhlCLI 斜杠指令速查表</caption>
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="colCmd">指令</th>
+                <th scope="col" data-i18n="colEntry">适用入口</th>
+                <th scope="col" data-i18n="colDesc">用途说明</th>
+                <th scope="col" data-i18n="colExample">示例</th>
+              </tr>
+            </thead>
+            <tbody id="cmdTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start: CLI & GitHub Source Build -->
+    <section class="section-band section-tinted" id="quickstart">
+      <div class="container">
+        <div class="section-intro">
+          <h2 data-i18n="qsHeading">几分钟在本地跑起来</h2>
+          <p data-i18n="qsSubheading">
+            当前以命令行安装与 GitHub 源码构建为主。核心引擎基于 Java 21，仓库内置 Maven Wrapper，无需单独安装 Maven。
+          </p>
+        </div>
+
+        <div class="quickstart-layout">
+          <div class="install-box">
+            <div class="install-top">
+              <div class="segmented-control" role="radiogroup" aria-label="选择安装或构建方式" data-i18n-aria="installMethodAria">
+                <button type="button" class="seg-item" role="radio" aria-checked="true" data-install="cli-source" data-i18n="instCliSource">源码运行 CLI</button>
+                <button type="button" class="seg-item" role="radio" aria-checked="false" data-install="cli-script" data-i18n="instCliScript">命令行安装脚本</button>
+                <button type="button" class="seg-item" role="radio" aria-checked="false" data-install="desktop-source" data-i18n="instDesktopSource">启动 macOS 桌面端</button>
+              </div>
+              <button type="button" class="copy-btn" id="installCopyBtn" data-i18n="copyBtn">复制命令</button>
+            </div>
+            <pre class="install-code"><code id="installCodeText"></code></pre>
+            <p class="install-note" id="installNote"></p>
+          </div>
+
+          <div class="steps-panel">
+            <h3 data-i18n="qsStepsTitle">首次配置三步走</h3>
+            <ol class="setup-steps">
+              <li data-i18n="qsStep1">准备 Java 21 环境（如需启动桌面端，额外准备 Node.js 22+）。</li>
+              <li data-i18n="qsStep2">配置模型服务：CLI 可设置 DEEPSEEK_API_KEY 或写入 ~/.xhlcli/config.json；桌面端直接在「设置 → 模型与连接」填写并测试连接（支持 DeepSeek、OpenAI、Anthropic 与本地 Ollama）。</li>
+              <li data-i18n="qsStep3">在项目目录中直接输入自然语言任务，或输入 /help、/plan、/trace 探索完整指令。</li>
+            </ol>
+            <div class="qs-cta-wrap">
+              <a class="cta-primary" href="https://github.com/sz-xiaohuolong/XhlCli" target="_blank" rel="noopener noreferrer">
+                <span data-i18n="qsGithubCta">前往 GitHub 查看源码与文档</span>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17L17 7"></path>
+                  <path d="M8 7h9v9"></path>
+                </svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
     <div class="container">
-      <div class="section-header">
-        <h2 class="section-title">全量指令交互速查</h2>
-        <p class="section-desc">
-          覆盖 18 个演进阶段的生产级命令集合。支持分类过滤、实时关键字模糊检索与一键复制。
-        </p>
-      </div>
-
-      <div class="command-filter-bar">
-        <div class="filter-pills">
-          <button class="cheat-filter-btn active" data-category="all">全部指令</button>
-          <button class="cheat-filter-btn" data-category="team">多智能体 (/team)</button>
-          <button class="cheat-filter-btn" data-category="snapshot">快照与回滚 (/restore)</button>
-          <button class="cheat-filter-btn" data-category="runtime">后台任务 (/task)</button>
-          <button class="cheat-filter-btn" data-category="vision">多模态与图片 (@image)</button>
-          <button class="cheat-filter-btn" data-category="config">模型与会话管理</button>
-        </div>
-
-        <div style="display:flex; align-items:center; gap:12px;">
-          <span class="cheat-count-badge" id="cheatCountBadge">显示 20 / 20 个指令</span>
-          <div class="search-input-wrap">
-            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input type="text" class="search-input" id="cheatSearch" placeholder="搜索指令名、描述或示例..." autocomplete="off">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="footer-brand-row">
+            <img src="assets/xhlcli-logo.png" alt="" width="28" height="28" loading="lazy" decoding="async">
+            <span class="footer-wordmark">XhlCLI</span>
           </div>
-        </div>
-      </div>
-
-      <div class="command-table-wrap">
-        <table class="command-table">
-          <thead>
-            <tr>
-              <th style="width: 26%;">指令语法</th>
-              <th style="width: 38%;">功能说明</th>
-              <th style="width: 24%;">使用示例</th>
-              <th style="width: 12%;">演进阶段</th>
-            </tr>
-          </thead>
-          <tbody id="cheatTableBody">
-            <!-- Dynamic rows rendered by app.js -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- Proofs & Metrics -->
-  <section class="section" id="proofs">
-    <div class="container">
-      <div class="section-header">
-        <h2 class="section-title">严密公证的工程测试质量</h2>
-        <p class="section-desc">
-          我们对每一行代码施加严格的自动化回归验证。绝不凭感觉编码，绝不妥协鲁棒性。
-        </p>
-      </div>
-
-      <div class="proofs-grid">
-        <div class="proof-card">
-          <div class="proof-val">522+</div>
-          <div class="proof-label">自动化单元与端到端测试用例</div>
-        </div>
-        <div class="proof-card">
-          <div class="proof-val">100%</div>
-          <div class="proof-label">全量回归套件绿灯通过率</div>
-        </div>
-        <div class="proof-card">
-          <div class="proof-val">0</div>
-          <div class="proof-label">宿主 Git 仓库物理污染断言</div>
-        </div>
-        <div class="proof-card">
-          <div class="proof-val">18</div>
-          <div class="proof-label">标准化技术规约与演进阶段全交付</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Footer -->
-  <footer class="footer">
-    <div class="container">
-      <div class="footer-content">
-        <div class="logo-group">
-          <svg class="logo-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="24" cy="24" r="22" fill="#12151E" stroke="#1E2332" stroke-width="2"/>
-            <path d="M24 8C24 8 16 16 16 26C16 31.5 20.5 36 24 36C27.5 36 32 31.5 32 26C32 16 24 8 24 8Z" fill="#F97316"/>
-            <path d="M24 16C24 16 19 21 19 27C19 30.5 21.5 33 24 33C26.5 33 29 30.5 29 27C29 21 24 16 24 16Z" fill="#FDBA74"/>
-          </svg>
-          <span style="font-weight:700;">XhlCLI</span>
+          <p class="footer-desc" data-i18n="footerDesc">
+            开源本机 AI 编程助手，Java 21 核心引擎与 Electron + React 桌面端，基于 MIT 许可证分发。
+          </p>
         </div>
 
-        <nav class="footer-nav">
-          <a href="#terminal">交互演练</a>
-          <a href="#features">核心架构</a>
-          <a href="#commands">指令速查</a>
-          <a href="#proofs">测试指标</a>
-          <a href="https://github.com/sz-xiaohuolong/XhlCli" target="_blank" rel="noopener">GitHub 仓库</a>
-        </nav>
+        <div class="footer-col">
+          <h3 data-i18n="footerProjectTitle">项目</h3>
+          <ul class="footer-links">
+            <li><a href="https://github.com/sz-xiaohuolong/XhlCli" target="_blank" rel="noopener noreferrer" data-i18n="footerGithub">GitHub 仓库</a></li>
+            <li><a href="https://github.com/sz-xiaohuolong/XhlCli#readme" target="_blank" rel="noopener noreferrer" data-i18n="footerDocs">使用文档</a></li>
+            <li><a href="https://github.com/sz-xiaohuolong/XhlCli/issues" target="_blank" rel="noopener noreferrer" data-i18n="footerIssues">问题反馈</a></li>
+            <li><a href="https://github.com/sz-xiaohuolong/XhlCli/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footerLicense">MIT 许可证</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h3 data-i18n="footerCommunityTitle">作者与交流</h3>
+          <ul class="footer-links">
+            <li>
+              <a href="https://space.bilibili.com/481369109" target="_blank" rel="noopener noreferrer" data-i18n="footerBilibili">B站主页（视频演示与更新）</a>
+            </li>
+            <li>
+              <button type="button" class="footer-link-btn" id="wechatOpenBtn" data-i18n="footerWechat">微信公众号：小火龙AI 手记</button>
+            </li>
+            <li>
+              <a href="mailto:szxiaohuolong@gmail.com" data-i18n="footerEmail">联系邮箱：szxiaohuolong@gmail.com</a>
+            </li>
+          </ul>
+        </div>
       </div>
 
       <div class="footer-bottom">
-        <div>© 2026 XhlCLI Team. Distributed under Apache 2.0 License.</div>
-        <div>Built for Autonomous Software Engineering.</div>
+        <span>© 2026 XhlCLI · MIT License</span>
+        <span data-i18n="footerCredit">Java 21 · Electron 45 · React 19 · MCP 2024-11-05</span>
       </div>
     </div>
   </footer>
 
-  <script src="js/terminal-data.js"></script>
-  <script src="js/app.js"></script>
+  <!-- Native Modal Dialog: HD SVG Lightbox -->
+  <dialog id="lightboxDialog" class="media-dialog" closedby="any" aria-labelledby="lightboxCaption">
+    <div class="dialog-bar">
+      <p id="lightboxCaption" class="dialog-caption"></p>
+      <button type="button" class="dialog-close" data-dialog-close aria-label="关闭预览" data-i18n-aria="dialogCloseAria" data-i18n="dialogClose">关闭</button>
+    </div>
+    <div class="dialog-media">
+      <img id="lightboxImg" src="" alt="">
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog: WeChat Official Account -->
+  <dialog id="wechatDialog" class="info-dialog" closedby="any" aria-labelledby="wechatDialogTitle">
+    <div class="info-dialog-inner">
+      <h2 id="wechatDialogTitle" data-i18n="wechatTitle">关注微信公众号</h2>
+      <p data-i18n="wechatDesc">在微信中搜索以下公众号名称，获取 XhlCLI 架构拆解与版本更新记录：</p>
+      <div class="wechat-copy-row">
+        <span class="wechat-name" id="wechatAccountName">小火龙AI 手记</span>
+        <button type="button" class="copy-btn" id="wechatCopyBtn" data-i18n="wechatCopy">复制名称</button>
+      </div>
+      <div class="info-dialog-actions">
+        <button type="button" class="dialog-close" data-dialog-close data-i18n="dialogClose">关闭</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Centralized Polite Live Region -->
+  <div id="liveAnnouncer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
