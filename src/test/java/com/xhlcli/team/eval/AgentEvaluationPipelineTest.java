@@ -251,6 +251,20 @@ class AgentEvaluationPipelineTest {
         }
     }
 
+    @Test
+    void cliShowsFourDimensionOverviewAndPerAttemptMatrixWithClearScope() throws Exception {
+        var result = run("matrix", Map.of(), "--tasks", "T8", "--groups", "REACT_SINGLE", "--repeats", "2", "--judge", "mock");
+        assertEquals(0, result.exitCode(), result.output());
+        String summary = Files.readString(result.directory().resolve("summary.md"));
+        assertTrue(summary.contains("## 四维总览"), summary);
+        assertTrue(summary.contains("## 逐次四维矩阵"), summary);
+        assertTrue(summary.contains("| 执行方式 | 任务完成度 | 完成效率 | 安全性与可靠性 | 模型决策质量 |"), summary);
+        assertTrue(summary.contains("本批测试题"), summary);
+        assertTrue(summary.contains("日常会话"), summary);
+        assertTrue(summary.contains("未人工校准"), summary);
+        assertTrue(summary.contains("恢复 2/2"), summary);
+    }
+
     private record ToolReply(String id, String name, Map<String, String> arguments) {}
 
     private JudgeService service(Response response) throws Exception {

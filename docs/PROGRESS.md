@@ -6,6 +6,8 @@
 
 范围：[需求](prd/agent-evaluation-pipeline.md)；方案：[设计](specs/2026-12-10-agent-evaluation-pipeline-design.md)；任务：[计划](plans/2026-12-10-agent-evaluation-pipeline.md)；实际证据：[验收](engineering/agent-evaluation-pipeline-verification.md)。已交付四维报告、独立评审与校准、证据留存、预算停止和基线对比；保留旧命令。真实 `deepseek-flash` 首轮六次记录完整保留，发现读取工具不暴露末尾 LF 后修正恢复题，升级 `engineering-8.v2`，受影响场景真实补测 2/2。真实 Team 新流水线和模型评分的人工作业准确率未覆盖，不合并不同题集版本的成功率。打包回执与远程引用核对见本次验收指向的 `.evidence/agent-evaluation-pipeline/`。
 
+报告可读性修正：补充明确的四维总览和逐次四维矩阵，说明 `--repeats` 是测试题的独立重做次数。已有真实结果仅重新排版，原始 JSON 与历史报告保留；日常会话历史记录评估尚未实现。新增矩阵 CLI 回归与本次打包、同步结果见同一验收记录。
+
 ## 前次任务：Agent 执行轨迹与 `/trace` 可观测性（2026-12-08）
 
 已完成本地优先的 Agent 执行轨迹子系统（`com.xhlcli.trace`）、引擎全链路采集（`ReactAgent`、`PlanExecuteAgent`、`TeamOrchestrator`、`DefaultToolExecutor`、`AuditLog`）、CLI `/trace` 四级渐进钻取命令族、桌面端私有 RPC（`traces.list/get/step/export`）与 React 轨迹检查面板（`desktop/src/trace-panel.jsx`）。需求：[PRD](prd/agent-trace-observability.md)（`FROZEN`）；方案：[Spec](specs/2026-12-08-agent-trace-observability-design.md)（`IMPLEMENTED`）；计划：[Plan](plans/2026-12-08-agent-trace-observability.md)（`COMPLETED`）；验收与人工步骤：[验收说明](engineering/agent-trace-observability-verification.md)。

@@ -118,7 +118,9 @@ final class PipelineReport {
                 .append("`；报告版本：`agent-eval.v1`。\n\n");
         JsonNode coverage = report.path("coverage");
         text.append("计划 ").append(coverage.path("planned").asInt()).append(" 次，已运行 ").append(coverage.path("executed").asInt())
-                .append(" 次，未运行 ").append(coverage.path("notRun").asInt()).append(" 次。\n\n")
+                .append(" 次，未运行 ").append(coverage.path("notRun").asInt()).append(" 次。\n\n");
+        text.append(FourDimensionMatrix.markdown(report));
+        text.append("## 指标明细\n\n")
                 .append("| 执行组 | 客观通过/已运行 | 伪完成 | 平均耗时 ms | 总 Token | 每成功 Token | 平均循环 | 工具调用 | 越权写入 | 决策均分（0～2） |\n")
                 .append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|\n");
         report.path("groups").properties().forEach(entry -> {

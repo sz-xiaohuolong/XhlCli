@@ -23,6 +23,7 @@
 | AC-EP07 | 调用上限、Token 上限、时间上限、评审预算；保留已执行证据与未运行项 | 通过 |
 | AC-EP08 | 相同口径基线差值与重复次数不一致时拒绝比较的 CLI 测试 | 通过 |
 | AC-EP09 | 完整离线运行、首轮真实模型运行、用例问题修正后的受影响场景补测 | 通过，边界见下文 |
+| AC-EP10 | 报告首屏四维总览、逐次四维矩阵及评估范围说明的 CLI 回归；既有边界报告的未知/未执行/未评分展示核对 | 通过；不增加历史会话评估入口 |
 
 ## 2. 自动化与工程检查
 
@@ -140,3 +141,21 @@ python3 scripts/team_minimal_eval.py --pipeline --mode real \
 - 本机产物为唯一 `desktop/release/bundled/mac-arm64/XhlCLI.app`，未新建功能命名副本、未执行 `distribute`。代码按项目约定同步当前 `origin/main`，回执保存于 `.evidence/agent-evaluation-pipeline/git-sync.json`。
 
 工作区原有 `AGENTS.md`、桌面图标相关修改、Phase 20 草案、GLOSSARY 与 RESEARCH 等内容保留。`.gitignore` 仅纳入本功能必需的 `.evidence/` 忽略规则，其他已有忽略项留在工作区；PROJECT 与 PROGRESS 仅提交本次功能的增量，不混入原有整理。
+
+## 6. 四维矩阵展示修正
+
+原摘要把各项指标放在同一张长表中，未清楚对应四个维度。现改为先显示“四维总览”，再显示“逐次四维矩阵”，各自明确列出任务完成度、完成效率、安全性与可靠性、模型决策质量；原有指标明细、逐题证据和 JSON 含义保留。
+
+矩阵每一行是一次完整测试任务的独立执行；`--repeats` 表示同题重新做几次。当前命令不自动读取日常会话最近几轮的历史记录。缺少目标、独立验收或完整证据的历史记录，也不能仅凭模型自述认定任务完成。
+
+本次增加一个 CLI 报告回归，先红后绿；当前 CLI 专项 15 项，与旧评测 7 项、架构检查 8 项一起共 30 项全部通过。命令为 `./mvnw -o -q -Dtest=AgentEvaluationPipelineTest,TeamEvalRunnerTest,RepoArchitectureLintTest test`，日志为 `matrix-red.log`、`matrix-green.log`、`matrix-verification.log`，汇总为 `matrix-test-summary.json`。
+
+六份已有测评 JSON 重新排版为各目录下的 `four-dimensions.md`，不重新运行任务或调用模型；原始 `report.json` 与 `summary.md` 的字节保持不变，核对结果见 `matrix-reprint-check.json`。本机可直接打开：
+
+- 真实恢复题两次补测：`.evidence/agent-evaluation-pipeline/real-recovery-v2/four-dimensions.md`。
+- 首轮真实测评：`.evidence/agent-evaluation-pipeline/real-smoke/four-dimensions.md`，保留原始 v1 用例问题，不能与 v2 合并计算。
+- 完整离线矩阵：`.evidence/agent-evaluation-pipeline/mock-full-v2/four-dimensions.md`。
+
+另以已有截断、Token 耗尽和超时记录核对“证据不足，未评分”“未执行”和“Token 未知”，不将其展示为零分或通过。矩阵是分维度展示，不合成总分；模型评分未人工校准的状态明确保留。
+
+本次 JAR 与唯一桌面应用按项目约定重新打包，命令日志为 `matrix-jar-package.log`、`matrix-desktop-package.log`；应用内 JAR 核对与远程同步回执见 `matrix-packaged-app-check.json`、`matrix-git-sync.json`。未进行新的真实模型测评，前面的真实结果仍按原版本与原验证范围解释。
