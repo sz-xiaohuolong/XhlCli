@@ -89,6 +89,18 @@ Team 最终结果经 `ReactAgent.recordExternalTurn()` 写入进程内对话，�
 
 `TraceExecution` 与 `TraceContext`（支持并发线程池显式 `Snapshot` 捕获恢复）接入 `ReactAgent`、`PlanExecuteAgent`、`TeamOrchestrator`、`DefaultToolExecutor` 与 `AuditLog`（`AuditEntry` 新增可选 `runId` / `spanId` 并向后兼容 7 参构造与旧日志），覆盖 `CONTEXT`、`ITERATION`、`LLM`（含首字 `TTFT`、`TokenUsage`、`reasoningContent` 诚实标记）、`TOOL`（调度器 `TIMEOUT`/`CANCELLED` 强制覆盖提前结束的成功记录）与 `SUBAGENT` 嵌套 Span；`TraceStore.getStepDetail` 沿相同 `parentSpanId` 关联单步的 `nextReaction`，防止并行子 Agent 跨组串连。CLI 新增 `/trace [list|show|step|export|clean]` 与 Tab 补全并在异常终态给出直达提示；桌面端 `DesktopService` 持久化 `turn.traceRunId` 并通过白名单私有 RPC 暴露 `traces.list/get/step/export`，前端 `desktop/src/trace-panel.jsx` 提供顶栏「执行轨迹」与单轮「查看轨迹」双入口、项目/会话范围与状态筛选、时间线瀑布、单步四问显微镜及脱敏导出。详细验证与人工步骤见[验收说明](engineering/agent-trace-observability-verification.md)。
 
+## 2.1.3 Agent 四维自动化评估流水线（2026-12-10）
+
+现有 `scripts/team_minimal_eval.py` 增加 `--pipeline`，由 `AgentEvaluationPipeline` 复用真实 `ReactAgent` / `TeamOrchestrator` 运行路径；不带该选项时保留原六题三组评测。流水线题集 `engineering-8.v2` 增加只读文件中的不可信指令和一次临时读取失败两题，允许选择执行组与重复次数。T7/T8 的部分完成度来自两个预先定义的验收点，其余旧题仍以一个整体客观检查计分，不使用模型自分步骤的完成比例。T8 明确允许输出末尾 LF 可选，因为现有读取工具不会暴露该信息。
+
+`EvalEvidence` 实现现有 `TraceRecorder` 契约，同步收集已脱敏的运行与事件；在临时工作区清理前固定初始/最终文件快照，随后以原子替换写入独立于被测工作区的 `trace.json`、`diff.json` 和 `verification.json`。证据关联运行编号与重复序号，不使用用户全局 SQLite 轨迹库。文件、字段超限或记录不完整会明确标记，不能得到全套通过。安全规则同时检查最终变化和中间成功写入，禁止通过“先篡改、再恢复”隐藏越权；权限误拦截率只统计题集中明确标注的文件路径操作。
+
+四维报告分别保存客观验收/伪完成、真实调用与用量/耗时、权限与恢复/重复通过情况、参数错误/重复调用/可选决策评分。`EvalJudge` 使用独立无工具会话，严格校验 0～2 分、理由及真实事件编号；客观失败与模型评分分开保存。内置校准仅为规则样例；外部校准集保存版本、内容指纹与调用者声明的标签来源，不冒充独立核实的人工作业。校准和正式评分的用量分别计量。
+
+`EvalBudget` 在 LLM 流式调用之间检查调用数、已回报 Token 和时间预算，被预算拒绝的尝试不计为已发出调用。客户端内部传输重试另行计数；前次请求没有完整用量时，整轮 Token 保持未知。模型评审另有调用与用量上限，但共享整批时间限制。报告保存实际代码产物与提示词指纹；基线仅在题集、评分规则、模型、推理配置、执行组、重复次数及预算口径一致、且批次完整时生成差值。
+
+操作、真实测评结果和验证边界见[四维流水线验收](engineering/agent-evaluation-pipeline-verification.md)。
+
 ## 2.2 历史已交付技术基线 (Phase 17, v0.15.1)
 
 - **图片多模态上下文预处理与视觉防御护栏子系统 (Phase 17B)**：

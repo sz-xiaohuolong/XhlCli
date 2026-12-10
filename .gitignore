@@ -22,6 +22,7 @@ output/
 
 # Temporary files
 tmp/
+.evidence/
 .worktrees/
 *.tmp
 *.swp

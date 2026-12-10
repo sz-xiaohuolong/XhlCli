@@ -197,7 +197,7 @@ Agent 调试的核心难点在于过程黑盒。XhlCLI 内置本地优先的 `co
 
 - **桌面端使用、打包与排障**：[桌面运行与分发说明](desktop/README.md) · [桌面 MVP 验收](docs/engineering/desktop-mvp-verification.md) · [Plan/Diff 批注验收](docs/engineering/desktop-plan-diff-annotations-verification.md) · [桌面定时任务验收](docs/engineering/desktop-schedules-verification.md)
 - **可观测性与上下文机制**：[`/trace` 验收与人工步骤](docs/engineering/agent-trace-observability-verification.md) · [混合分层上下文压缩验收](docs/engineering/hybrid-context-compaction-verification.md) · [Headroom 工具正文压缩](docs/engineering/headroom-context-optimization-verification.md)
-- **协作、记忆与后台任务**：[Team 自动分流与重规划](docs/engineering/team-routing-and-replanning-verification.md) · [多 Agent 最小化对照评测](docs/engineering/multi-agent-minimal-evaluation-verification.md) · [长期记忆召回说明](docs/engineering/memory-recall-verification.md) · [后台任务生命周期](docs/engineering/task-background-lifecycle-verification.md)
+- **协作、评估、记忆与后台任务**：[Team 自动分流与重规划](docs/engineering/team-routing-and-replanning-verification.md) · [多 Agent 最小化对照评测](docs/engineering/multi-agent-minimal-evaluation-verification.md) · [Agent 四维自动化评估流水线](docs/engineering/agent-evaluation-pipeline-verification.md) · [长期记忆召回说明](docs/engineering/memory-recall-verification.md) · [后台任务生命周期](docs/engineering/task-background-lifecycle-verification.md)
 - **参与开发与架构规范**：[项目与文档地图](docs/PROJECT.md) · [技术设计](docs/TECH_DESIGN.md) · [当前执行进度](docs/PROGRESS.md) · [Agent 工作约定](AGENTS.md)
 - **安全与反馈**：发现安全漏洞请查阅 [安全策略](SECURITY.md)；普通缺陷与建议请提交 [GitHub Issue](https://github.com/sz-xiaohuolong/XhlCli/issues)（附上 `/trace export` 脱敏报告更利于复现）。
 

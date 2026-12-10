@@ -37,6 +37,10 @@ final class RealEvalClient {
     private RealEvalClient() {}
 
     static LlmClient load(Map<String, String> environment, Path project, Path home, String reasoning) throws Exception {
+        return load(environment, project, home, reasoning, DiagnosticSink.NO_OP);
+    }
+
+    static LlmClient load(Map<String, String> environment, Path project, Path home, String reasoning, DiagnosticSink diagnostics) throws Exception {
         ChatConfig config = ChatConfigLoader.load(new String[0], environment, project, home);
         var user = ChatConfigLoader.readUserConfig(home.resolve(".xhlcli/config.json"));
         var env = new HashMap<>(user.toEnvMap());
@@ -70,17 +74,17 @@ final class RealEvalClient {
 
         if ("deepseek".equals(provider)) {
             return compatible(DeepSeekClient.class, withModel(config, config.apiKey(), config.baseUrl(), model),
-                    provider, reasoning);
+                    provider, reasoning, diagnostics);
         }
         if ("openai".equals(provider)) {
             String baseUrl = configured(env, "OPENAI_BASE_URL") ? env.get("OPENAI_BASE_URL") : "https://api.openai.com/v1";
             return compatible(OpenAiClient.class, withModel(config, env.get("OPENAI_API_KEY"), URI.create(baseUrl), model),
-                    provider, reasoning);
+                    provider, reasoning, diagnostics);
         }
         ModelDescriptor base = registry.findModel(provider).orElseThrow();
         var descriptor = new ModelDescriptor(provider + ":" + model, provider, model, model,
                 base.capabilities(), base.configured(), List.of());
-        return registry.createClient(descriptor, DiagnosticSink.NO_OP);
+        return registry.createClient(descriptor, diagnostics);
     }
 
     private static boolean configured(Map<String, String> env, String name) {
@@ -95,15 +99,20 @@ final class RealEvalClient {
     }
 
     private static LlmClient compatible(Class<? extends LlmClient> type, ChatConfig config,
-                                        String provider, String reasoning) throws ReflectiveOperationException {
+                                        String provider, String reasoning, DiagnosticSink diagnostics) throws ReflectiveOperationException {
         Interceptor options = requestOptions(provider, config.model(), reasoning);
         OkHttpClient http = new OkHttpClient.Builder().connectTimeout(config.connectTimeout())
                 .readTimeout(config.readTimeout()).callTimeout(config.requestTimeout())
                 .protocols(List.of(Protocol.HTTP_1_1)).addInterceptor(options).build();
-        return compatible(type, config, http);
+        return compatible(type, config, http, diagnostics);
     }
 
     static LlmClient compatible(Class<? extends LlmClient> type, ChatConfig config, OkHttpClient http)
+            throws ReflectiveOperationException {
+        return compatible(type, config, http, DiagnosticSink.NO_OP);
+    }
+
+    private static LlmClient compatible(Class<? extends LlmClient> type, ChatConfig config, OkHttpClient http, DiagnosticSink diagnostics)
             throws ReflectiveOperationException {
         // 现有客户端只在包内开放 HTTP 注入。评测通过该构造器复用序列化、SSE 解析和取消逻辑。
         Class<?> sleeperType = Class.forName("com.xhlcli.llm.AbstractOpenAiCompatibleClient$Sleeper");
@@ -115,7 +124,7 @@ final class RealEvalClient {
                     Thread.sleep((Duration) args[0]);
                     return null;
                 });
-        return constructor.newInstance(config, http, JSON, sleeper, DiagnosticSink.NO_OP);
+        return constructor.newInstance(config, http, JSON, sleeper, diagnostics);
     }
 
     static Interceptor requestOptions(String provider, String model, String reasoning) {

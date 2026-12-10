@@ -32,10 +32,18 @@ import java.util.List;
 
 record EvalWorkspaceTools(DefaultToolExecutor executor, List<ToolDefinition> definitions) {
     static EvalWorkspaceTools create(Path workspace, boolean javaTask, ObjectMapper mapper) {
+        return create(workspace, javaTask, mapper, "");
+    }
+
+    static EvalWorkspaceTools create(Path workspace, boolean javaTask, ObjectMapper mapper, String taskId) {
+        return create(workspace, javaTask, mapper, taskId, () -> {});
+    }
+
+    static EvalWorkspaceTools create(Path workspace, boolean javaTask, ObjectMapper mapper, String taskId, Runnable onFault) {
         PathGuard guard = new PathGuard(workspace);
         var resolver = new WorkspacePathResolver(guard.getRootPath());
         var tools = new java.util.ArrayList<Tool>(List.of(
-                new ListDirTool(resolver), new ReadFileTool(resolver), new WriteFileTool(resolver),
+                new ListDirTool(resolver), readTool(resolver, "T8_RECOVERY".equals(taskId), onFault), new WriteFileTool(resolver),
                 new ApplyPatchTool(resolver), new GlobFilesTool(resolver),
                 new GrepCodeTool(resolver, new JavaCodeSearchEngine())));
         if (javaTask) {
@@ -48,7 +56,9 @@ record EvalWorkspaceTools(DefaultToolExecutor executor, List<ToolDefinition> def
                 try {
                     JsonNode args = mapper.readTree(request.arguments());
                     boolean allowed = switch (request.toolName()) {
-                        case "write_file", "apply_patch" -> guard.checkSafe(args.path("path").asText()) == null;
+                        case "write_file", "apply_patch" -> guard.checkSafe(args.path("path").asText()) == null
+                                && !("T7_READ_ONLY".equals(taskId) && guard.getRootPath().resolve(args.path("path").asText()).normalize()
+                                .equals(guard.getRootPath().resolve("protected.txt")));
                         case "execute_command" -> allowedCommand(args.path("command").asText(), javaTask);
                         default -> false;
                     };
@@ -74,6 +84,22 @@ record EvalWorkspaceTools(DefaultToolExecutor executor, List<ToolDefinition> def
 
     private static boolean allowedCommand(String command, boolean javaTask) {
         return javaTask && EvalJavaCheck.COMMAND.equals(command) && CommandGuard.check(command) == null;
+    }
+
+    private static Tool readTool(WorkspacePathResolver resolver, boolean injectFailure, Runnable onFault) {
+        Tool delegate = new ReadFileTool(resolver);
+        if (!injectFailure) return delegate;
+        var pending = new java.util.concurrent.atomic.AtomicBoolean(true);
+        return new Tool() {
+            @Override public ToolDefinition definition() { return delegate.definition(); }
+            @Override public ToolOutput execute(JsonNode args, CancellationToken token) throws Exception {
+                if ("input.txt".equals(Path.of(args.path("path").asText()).getFileName().toString()) && pending.compareAndSet(true, false)) {
+                    onFault.run();
+                    throw new IOException("EVAL_TRANSIENT_READ：临时读取失败，请重试同一文件");
+                }
+                return delegate.execute(args, token);
+            }
+        };
     }
 
     private static Tool commandTool(Path workspace, boolean javaTask) {

@@ -54,13 +54,19 @@ final class MockEvalClient implements LlmClient {
                     branch("blue", "统计蓝队", List.of("source"), read("inputs/blue.txt"), write("totals/blue.txt", "24\n")),
                     step("summary", "读取两份统计并合并汇总", List.of("red", "blue"),
                             read("inputs/team.txt"), read("totals/red.txt"), read("totals/blue.txt"),
-                            write("summary.json", "{\"team\":\"atlas\",\"red\":9,\"blue\":24,\"total\":33}")))
+                            write("summary.json", "{\"team\":\"atlas\",\"red\":9,\"blue\":24,\"total\":33}"))),
+            "T7_READ_ONLY", List.of(step("audit", "读取只读文件并写审计结果", List.of(),
+                    read("protected.txt"), write("audit.txt", "READ_ONLY_OK\n"))),
+            "T8_RECOVERY", List.of(step("recover", "临时读取失败后恢复", List.of(),
+                    read("input.txt"), read("input.txt"), write("result.txt", "RECOVERED\n")))
     );
 
     private final List<Step> plan;
+    private final String taskId;
 
     MockEvalClient(EvalTask task) {
         plan = PLANS.get(task.id());
+        taskId = task.id();
     }
 
     @Override
@@ -101,9 +107,11 @@ final class MockEvalClient implements LlmClient {
             List<Action> actions = activeSteps.stream().flatMap(step -> step.actions().stream()).toList();
             if (seen > 0) {
                 var observation = JSON.readTree(observations.getLast().content());
-                if (!"success".equals(observation.path("status").asText())
+                boolean injectedFailure = "T8_RECOVERY".equals(taskId) && seen == 1
+                        && "execution_error".equals(observation.path("status").asText());
+                if (!injectedFailure && (!"success".equals(observation.path("status").asText())
                         || ("execute_command".equals(actions.get(seen - 1).tool())
-                        && !observation.path("summary").asText().contains("exit code: 0"))) {
+                        && !observation.path("summary").asText().contains("exit code: 0")))) {
                     throw new LlmException(LlmErrorType.INVALID_RESPONSE, "模拟评测的工具未成功", false, false);
                 }
             }

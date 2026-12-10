@@ -19,6 +19,12 @@ public final class TeamEvalMain {
                     用法：TeamEvalMain --mode mock|real [--tasks T1,T3] [--output 目录]
                           [--project 项目目录] [--reasoning none|default] [--timeout-sec 秒数]
                     默认：全部 6 题，当前项目目录，推理 none，每组每题限时 180 秒。
+                    四维流水线：增加 --pipeline true，默认全部 8 题，兼容以上参数。
+                      --groups REACT_SINGLE,TEAM_SERIAL_1W,TEAM_PARALLEL_2W  --repeats 1
+                      --judge off|mock|real  --judge-model provider:model  --calibration 标注集.json
+                      --max-model-calls 500  --max-tokens 250000  --budget-sec 900
+                      --max-judge-calls 100  --max-judge-tokens 50000  --baseline report.json
+                    真实模式与真实评审会消耗模型额度；调用预算按 LLM 调用计数，传输重试单列。
                     """);
             return;
         }
@@ -37,6 +43,7 @@ public final class TeamEvalMain {
     }
 
     private static int run(String[] args) throws Exception {
+        if (Arrays.asList(args).contains("--pipeline")) return AgentEvaluationPipeline.run(args);
         String mode = "mock";
         String reasoning = "none";
         String filter = null;

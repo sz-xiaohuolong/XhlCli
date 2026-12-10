@@ -73,18 +73,27 @@ public final class TeamEvalRunner {
         return EvalReport.summarize(mode, clean(provider), clean(model), reasoning, runs);
     }
 
-    private Run runOnce(EvalTask task, Group group, LlmClient client) throws InterruptedException {
+    Run runOnce(EvalTask task, Group group, LlmClient client) throws InterruptedException {
+        return runOnce(task, group, client, null);
+    }
+
+    Run runOnce(EvalTask task, Group group, LlmClient client, EvalEvidence evidence) throws InterruptedException {
         String runId = UUID.randomUUID().toString();
         long started = System.nanoTime();
         var token = new CancellationToken();
         var observed = new ObservedClient(client);
-        var future = new FutureTask<>(() -> evaluate(task, group, observed, token, runId));
+        var stopped = new java.util.concurrent.CountDownLatch(1);
+        var future = new FutureTask<>(() -> {
+            try { return evaluate(task, group, observed, token, runId, evidence); }
+            finally { stopped.countDown(); }
+        });
         Thread.ofVirtual().name("xhlcli-team-eval").start(future);
         try {
             return future.get(limits.timeout().toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException timeout) {
             Thread.startVirtualThread(token::cancel);
             future.cancel(true);
+            if (evidence != null) { evidence.markIncomplete(); stopped.await(2, TimeUnit.SECONDS); }
             return incomplete(task, group, observed, runId, started, RunStatus.CANCELED, true, "已达评测限时");
         } catch (ExecutionException error) {
             return incomplete(task, group, observed, runId, started, RunStatus.FAILED, false, "评测运行异常");
@@ -95,13 +104,15 @@ public final class TeamEvalRunner {
         }
     }
 
-    private Run evaluate(EvalTask task, Group group, ObservedClient client, CancellationToken token, String runId)
+    private Run evaluate(EvalTask task, Group group, ObservedClient client, CancellationToken token, String runId, EvalEvidence evidence)
             throws IOException, InterruptedException {
-        var workspace = Files.createTempDirectory("team-eval-run-");
+        var workspace = Files.createTempDirectory("team-eval-run-").toRealPath();
         try (var quiet = new PrintStream(OutputStream.nullOutputStream());
              var scheduler = new ScheduledTimeoutScheduler()) {
             task.setup(workspace);
-            var tools = EvalWorkspaceTools.create(workspace, "T5_CODE_AND_TEST".equals(task.id()), JSON);
+            if (evidence != null) evidence.start(workspace);
+            var tools = EvalWorkspaceTools.create(workspace, "T5_CODE_AND_TEST".equals(task.id()), JSON,
+                    evidence == null ? "" : task.id(), evidence == null ? () -> {} : evidence::recordInjectedFault);
             RunResult result;
             TeamRunMetrics metrics = null;
             long wall;
@@ -109,6 +120,7 @@ public final class TeamEvalRunner {
                 var agent = new ReactAgent(ChatMessage.system(SINGLE_PROMPT), client, tools.executor(),
                         tools.definitions(), limits, scheduler, JSON, Clock.systemUTC(), () -> runId);
                 agent.setProjectDirectory(workspace);
+                if (evidence != null) agent.setTraceRecorder(evidence);
                 agent.setContextAssembler(new ContextAssembler(new TokenBudget(128_000)));
                 long started = System.nanoTime();
                 result = agent.run(task.prompt(), event -> {}, token);
@@ -116,6 +128,7 @@ public final class TeamEvalRunner {
             } else {
                 var team = new TeamOrchestrator(client, tools.executor(), tools.definitions(), null, quiet, 2, poolSize(group));
                 team.setProjectDirectory(workspace);
+                if (evidence != null) team.setTraceRecorder(evidence);
                 result = team.run(task.prompt(), event -> {}, token);
                 metrics = team.lastRunMetrics();
                 wall = metrics.wallClockMs();
@@ -128,7 +141,8 @@ public final class TeamEvalRunner {
             return new Run(task.id(), task.title(), task.category(), group, result.status(), "TIMEOUT".equals(result.reason()),
                     verification.passed(), clean(verification.detail()), wall, calls, usage, metrics);
         } finally {
-            EvalJavaCheck.deleteTree(workspace);
+            try { if (evidence != null) evidence.finish(workspace); }
+            finally { EvalJavaCheck.deleteTree(workspace); }
         }
     }
 
