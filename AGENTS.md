@@ -34,6 +34,7 @@
 - 已有结果仍适用于当前代码、配置和环境时可以复用；变化使证据失效时，重验受影响部分。
 - 完成后同步受影响的现有文档和进度记录，说明结果、证据、遗留问题及必要的下一步。
 - 检查通过且没有新变化时停止，不无依据地扩大测试或修改范围。
+- 当本次改动涉及生产代码（`src/main/**`、`desktop/src/**`、`desktop/electron/**` 或 `desktop/package.json`）且已完成适用测试后，在 macOS arm64 本机默认自动执行 `./mvnw -q package -DskipTests` 与 `cd desktop && npm run package`，原地替换唯一桌面产物 `desktop/release/bundled/mac-arm64/XhlCLI.app`（禁止新建按功能命名的应用副本；仅当用户明确要求更新对外分享包时再追加 `npm run distribute`）。纯文档、注释或仅测试文件改动时跳过桌面端重打；若旧版 `XhlCLI.app` 正在运行导致文件占用或替换失败，需明确提示用户关闭旧应用后重试。
 
 ## 5. Git 与敏感信息
 
@@ -49,6 +50,7 @@
 - [当前执行进度](docs/PROGRESS.md)：核对目标版本、任务、验证证据和下一步。
 - [当前技术设计](docs/TECH_DESIGN.md)：结合源码核验现有实现；目标方案见对应 Release 文档。
 - [Phase 19 需求入口](docs/prd/phase-19-team-routing-and-replanning.md)：本次自动 Team 与失败重规划的需求、方案和验收。
+- [Phase 20 需求入口](docs/prd/phase-20-verification-repair.md)：前台单 Agent 的失败反思与修复复验需求草案。
 - [v1.1 需求入口](docs/prd/v1.1-trusted-task-lifecycle.md)：本批目标、范围、验收及设计、计划、证据链接。
 
 ## 7. 本项目的文档维护约定
@@ -58,3 +60,33 @@
 - 同一份 PRD 可承接目标说明与行为规格职责，不为模板名称另建内容重复的 Brief/SPEC；小改动复用已有任务记录，不机械生成整套文档。
 - 拟议方案保留在 `docs/specs/` 并标明状态；实现并验证后，将成立部分同步到 `docs/TECH_DESIGN.md`。通过需求、验收、任务编号和证据链接追溯版本。
 - 已发布材料保留当时的决定、正文和验收结论；历史状态的解释由索引和原证据承接，不将本次整理冒充重新批准、实现或验证。
+
+## 8. 代码图谱检索约定（CodeGraph）
+
+- **结构定位优先使用图谱**：本机已通过 `codegraph init --local-only` 初始化本地索引（`.codegraph/` 由其自身 `.gitignore` 忽略，严禁提交入库）。排查同语言内部的模块机制、跨文件调用链、接口与实现类关系时，优先使用 `codegraph_explore`（或 CLI `codegraph explore` / `callers` / `impact` / `implementations` / `cycles` / `affected`）快速定位源码与调用路径。
+- **不把图谱当作全量穷举保证**：`codegraph_explore` 存在单次返回文件数与字符预算上限，且静态 AST 图谱无法自动连通反射、字符串事件分发、配置绑定以及 **Java（`src/main/java`）↔ Electron（`desktop/`）跨进程协议调用**。
+- **高风险改动必须全文兜底核验**：凡涉及公共契约修改、符号重命名/删除、全仓影响面评估或 Java/Electron 跨端联动排查时，必须在图谱定位之后补跑全文/正则搜索（`batch_search`）并结合 `read_file` 核对原文；纯日志字面量、配置项与文档检索直接使用原生搜索与 `read_file`。
+- **同步与上下文卫生**：MCP 会话运行期间依赖 FSEvents 自动增量同步（默认 2 秒防抖）；若返回结果带待同步过期提示，必须以 `read_file` 读取实时文件为准。升级 `codegraph` CLI 后如 `codegraph status` 提示索引版本过期，执行 `codegraph index` 重建；长会话多次调用 `codegraph_explore` 后注意上下文驻留增长，及时清理或压缩上下文。
+
+<!-- vibe-workflow:stack-rules:start -->
+## 项目技术栈与工程规范
+
+- **技术栈**：核心 CLI 与引擎为 Java 21（`pom.xml` `maven.compiler.release=21`，Maven Wrapper `./mvnw`），主要依赖 OkHttp 5.5.0、Jackson 2.22.2、JLine 4.3.1、SQLite JDBC 3.49.1.0、JavaParser 3.28.0、JGit 7.6.0、JUnit 5.10.2；桌面端 `desktop/` 为 Electron 45.2.3 + React 19.3.1 + esbuild 0.28.2（Node 原生 `node --test`）。
+- **常用命令**：
+  - Java 全量测试：`./mvnw test`；定向测试：`./mvnw test -Dtest=<TestClass>`
+  - 构建可执行 Fat JAR：`./mvnw package -DskipTests`（产物 `target/xhlcli-1.0.1.jar`）
+  - 离线 Team 验收 / 评测：`python3 scripts/team_acceptance_demo.py`、`python3 scripts/team_minimal_eval.py --mode mock`
+  - 桌面端测试、构建与原地重打应用：`cd desktop && npm test`、`cd desktop && npm run build`、`cd desktop && npm run package`（须先构建 Fat JAR，原地替换 `desktop/release/bundled/mac-arm64/XhlCLI.app`）
+- **目录边界**：
+  - `src/main/java/com/xhlcli/`：核心 Agent、工具、安全围栏、长期记忆、RAG、MCP、Team 编排、桌面桥接与后台任务
+  - `src/test/java/com/xhlcli/`：JUnit 5 单元与集成测试（优先隔离临时目录与本地 Mock，不依赖外网付费模型）
+  - `desktop/`：Electron/React 桌面适配层，UI 视觉系统规范见 `DESIGN.md`（与技术架构 `docs/TECH_DESIGN.md` 区分）
+  - `scripts/`：验收与基准脚本；`docs/`：工程文档事实源（按第 7 节分工）
+- **项目黄金规则**：
+  1. 优先复用既有模块与契约，无明确必要不新增运行时依赖。
+  2. 所有文件写入、命令执行与持久化状态更新须遵循工作区路径校验、锁/原子替换与显式错误处理，不静默吞掉写盘 `IOException`。
+  3. 诊断日志、错误摘要与评测报告严禁写入 API Key、Authorization 头或未脱敏凭据。
+  4. Multi-Agent 中 `PLANNER` 与 `REVIEWER` 在 `SubAgent` 层强制禁用工具，仅 `WORKER` 持有本地工具权限。
+  5. 严格区分离线 Mock 验证与真实模型/环境验证；未实际运行的场景不得声明为 `VERIFIED`。
+  6. 临时原始日志或截图如需留存，统一放入 `.evidence/`（Git 忽略），文档只保留命令、摘要与指针。
+<!-- vibe-workflow:stack-rules:end -->

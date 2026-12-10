@@ -16,6 +16,7 @@ app.setName('XhlCLI');
 if(!app.requestSingleInstanceLock()){app.quit();}else{
   app.on('second-instance',()=>{window?.show();window?.focus();});
   app.whenReady().then(async()=>{
+    if(!app.isPackaged&&process.platform==='darwin'){const devIcon=path.join(__dirname,'../build/icon.png');fs.access(devIcon).then(()=>app.dock?.setIcon(devIcon)).catch(()=>{});}
     const java=resolveJava({isPackaged:app.isPackaged,resourcesPath:process.resourcesPath});
     const jar=app.isPackaged?path.join(process.resourcesPath,'xhlcli.jar'):path.join(__dirname,'../../target/xhlcli-1.0.1.jar');
     child=spawn(java,['-cp',jar,'com.xhlcli.desktop.DesktopMain',...(process.env.XHLCLI_DESKTOP_TEST_HOME?['--home',home]:[])],{stdio:['pipe','pipe','pipe'],cwd:home,env:process.env});

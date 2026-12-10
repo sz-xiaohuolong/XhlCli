@@ -167,11 +167,33 @@
 ## 10. 研究输出
 
 - 2026-10-16 源码审查与竞品技术拆解：[`XhlCLI、Claude Code 与 Qoder 对照报告`](engineering/xhlcli-claude-qoder-review-2026-10-16.md)（7 项已复现问题、通俗讲解、版本化逆向证据与候选优化路线；未进入新版本实施）
+- 2026-11-14 Agent 反思机制：[公开证据与 XhlCLI 建议](#101-agent-反思与验证闭环调研)（需求讨论输入）
 - 产品范围：[`PRD.md`](PRD.md)
 - 技术方案：[`TECH_DESIGN.md`](TECH_DESIGN.md)
 - AI 开发规则：[`../AGENTS.md`](../AGENTS.md)
 - 参考实现迁移地图：[`engineering/source-adoption-map.md`](engineering/source-adoption-map.md)
 - Phase 00 实施计划：[`plans/2026-08-25-phase-00-project-foundation.md`](plans/2026-08-25-phase-00-project-foundation.md)
+
+### 10.1 Agent 反思与验证闭环调研
+
+调研日期：2026-11-14。XhlCLI 源码基线：`c263c33`。本节记录公开资料、当前代码事实和候选建议；它不是已批准的产品方案。
+
+| 对象 | 公开证据 | 对 XhlCLI 的启发 |
+|---|---|---|
+| Cursor | Agent 会利用工具错误继续修正；Debug Mode 会先提出故障假设，再收集运行证据并让用户参与验证；Stop hook 可以追加后续消息。[Agent 运行框架](https://cursor.com/blog/continually-improving-agent-harness) · [Debug Mode](https://cursor.com/blog/debug-mode) · [Hooks](https://cursor.com/docs/hooks#stop) | 保留失败证据，并区分代码问题、工具问题和环境问题。文档中的默认 5 次只是某个 hook 的跟进上限，不代表所有任务都修 5 轮。 |
+| Claude Code | 用测试、类型检查和运行错误驱动验证循环；项目可以把自己的检查写成 Skill。Stop hook 可以带着反馈阻止任务结束，用户主动中断时不会触发该 hook。[验证循环](https://claude.com/resources/articles/building-verification-loops-in-claude-code-with-skills) · [Stop hook](https://code.claude.com/docs/en/hooks#stop) | 先确定验收检查，再由运行结果决定是否继续。 |
+| Devin | 公开材料说明 Devin 会运行验收、修复问题并保留测试记录；其测试流程先约定预期行为。[Devin 2.2](https://cognition.com/blog/introducing-devin-2-2) · [实际测试流程](https://cognition.com/blog/testing-development) | 先写清“什么算通过”，再比较实际结果。跨任务经验应先作为用户可审阅的候选。 |
+| OpenHands | SDK 有卡住检测；Stop hook 可以把反馈放回对话并继续。运行迭代上限和 hook 示例中的步数约束的是不同对象。[会话循环](https://github.com/OpenHands/software-agent-sdk/blob/main/openhands-sdk/openhands/sdk/conversation/impl/local_conversation.py) · [卡住检测](https://github.com/OpenHands/software-agent-sdk/blob/main/openhands-sdk/openhands/sdk/conversation/stuck_detector.py) · [Hook 示例](https://github.com/OpenHands/software-agent-sdk/blob/main/examples/01_standalone_sdk/51_agent_hooks/README.md) | 由运行时控制停止条件，不靠额外模型请求猜测是否陷入循环。 |
+
+这些材料说明“验收失败后继续修”很常见，但不能据此断言这些产品默认都会单独发起一次反思请求、自动保存跨任务经验，或统一修 3～5 轮。按 [Reflexion](https://arxiv.org/abs/2303.11366) 的定义，关键是从反馈中提炼经验，并放进后续尝试的上下文。按标准自评并改写初稿更接近 [Self-Refine](https://arxiv.org/abs/2303.17651)。[自纠错综述](https://arxiv.org/abs/2406.01297)也说明：有可靠的测试或运行反馈时，结论比模型自己打分更可信。
+
+当前代码已经有两类相关能力：普通 Agent 能把工具结果放回上下文，也能在重复调用时熔断；Team 能在审查失败后重试，并在有限条件下重规划。普通 Agent 还缺少“用户指定的检查到底通过没有”的明确完成判定。当前本地命令的退出码只在文字摘要中，工具执行成功和测试通过也仍是两个状态。相关入口见 [ReactAgent](../src/main/java/com/xhlcli/agent/ReactAgent.java)、[TeamOrchestrator](../src/main/java/com/xhlcli/team/TeamOrchestrator.java) 和 [ExecuteCommandTool](../src/main/java/com/xhlcli/tool/local/ExecuteCommandTool.java)。
+
+建议按下面的顺序推进评估：
+
+1. **先做指定检查的修复复验。** 使用用户明确指定的检查，区分“未执行、失败、通过”。失败后允许一次有界修复并复验，以最新且没有被后续相关改动影响的结果为准；不能通过换检查、跳过用例或修改验收条件来宣称通过。普通工具参数错误继续走现有纠错流程。
+2. **再单独测量显式反思有没有收益。** 用同一批任务比较“直接把失败记录交给 Agent”和“先提炼失败原因及下一步，再交给 Agent”，保持总预算一致，比较通过率、请求次数、Token 和耗时。如果收益不明显，保留更简单的修复流程。
+3. **最后再考虑交付前核对和跨任务经验。** 优先支持有明确标准的测试、静态检查和数据约束；跨任务经验先做成用户可以查看和确认的候选。文案等主观内容只在有明确评价标准时加入一次评审与改写。
 
 ## 11. 变更记录
 
@@ -179,3 +201,4 @@
 |---|---|---|
 | v1.0 | 2026-08-25 | 完成立项研究、选择性迁移策略和待验证假设 |
 | 研究补充 | 2026-10-16 | 新增当前源码审查与 Claude Code、Qoder 发行物对照报告索引 |
+| 研究补充 | 2026-11-14 | 新增 Agent 反思、验证闭环及 XhlCLI 候选方向 |

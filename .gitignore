@@ -27,6 +27,13 @@ tmp/
 *.tmp
 *.swp
 
+# 本地个人文档
+/docs/plans/2026-11-06-agent-development-learning-roadmap.md
+
+# 本地文章与教程目录
+writing/
+tutorials/
+
 # 桌面依赖与打包输出
 desktop/node_modules/
 desktop/dist/
