@@ -4,6 +4,14 @@
 
 ## 未发布
 
+- **工程与文档自动化护栏**：新增 `RepoArchitectureLintTest` 与 `desktop/test/repo-hygiene.test.cjs`，用测试强制校验架构分层、依赖白名单、Electron 沙箱、纯图标无障碍、源码脱敏、`docs/` 本地链接与新文档命名规范；加固 `SecretRedactor` 对 `x-api-key`、`secret` 与 `&` 分隔符的脱敏并避免误伤 token 计数字段。
+- **Agent 四维自动化评估流水线**：扩展 `scripts/team_minimal_eval.py --pipeline` 与 `engineering-8.v2` 题集，输出四维总览与逐次四维矩阵（`FourDimensionMatrix`）、独立评审校准与脱敏证据归档。
+- **Agent 执行轨迹与 `/trace` 可观测性**：新增 `com.xhlcli.trace` 双轨存储（SQLite 索引 + JSONL 正文）、CLI `/trace` 四级钻取命令族、桌面端私有 RPC（`traces.list/get/step/export`）及 React 轨迹检查面板。
+- **混合分层上下文压缩**：实现 `TokenBudget` EMA 校准、零 LLM 语义折叠与入口脱敏归档、分批滚动摘要与失败回滚，统一 CLI、后台任务与桌面端上下文预算口径。
+- **多 Agent 最小化评估**：补齐分角色 Token/耗时计量、可配置 `workerPoolSize` 及 6 题三组同模型对照评测框架。
+- **Headroom 工具正文压缩**：支持默认关闭的本机无损工具正文压缩，保留原始历史与调用控制字段。
+- **Electron/React 桌面端与增量增强**：交付桌面 MVP、私有 JSONL stdio 协议、技能管理、审批模式与推理强度控制、每日定时任务，以及 Plan 划词批注/双栏精审与 Diff 行内评论回发。
+- **主对话长期记忆召回**：按需语义/词法召回长期记忆，显著降低无关条目注入与上下文 Token 开销。
 - 后台 `/task` 改为独立只读 Agent，支持与前台并行、工作区隔离、脱敏当前输出及最终结果跨重启查询。
 - 使用本机文件锁与数据库条件更新避免多实例重复执行；失联任务保留结果并标记失败，不再自动重放，无数据库结构迁移。
 - 增加 `cancel_requested` 与真实退出确认、跨实例取消、失败/超时映射和关闭故障保护；后台不开放 Git diff/Shell/写入，超预算明确失败。

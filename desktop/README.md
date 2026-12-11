@@ -70,7 +70,7 @@ npm run distribute
 
 MCP 启停在本次应用运行期间对同一项目生效；重开应用按 MCP 配置初始化。技能开关沿用桌面技能设置。模型和审批模式按聊天保存。
 
-普通聊天可通过项目 `.env` 开启本机 Headroom 工具正文压缩，默认关闭，无需在设置页配置。`/context` 的优化报告在退出重开后保留；报告只含状态与估算，原始工具历史不改写。独立服务启动和人工步骤见 [Headroom 使用与验收](../docs/engineering/headroom-context-optimization-verification.md)；本次未更新已安装应用和分发包，请按开发启动步骤使用当前源码。
+普通聊天可通过项目 `.env` 开启本机 Headroom 工具正文压缩，默认关闭，无需在设置页配置。`/context` 的优化报告在退出重开后保留；报告只含状态与估算，原始工具历史不改写。独立服务启动和人工步骤见 [Headroom 使用与验收](../docs/engineering/headroom-context-optimization-verification.md)。
 
 会话、显示记录与模型上下文保存在 `~/.xhlcli/desktop/state.json`，图片位于同一用户数据目录；它们不在 `.app` 内。保留 `~/.xhlcli/` 和原项目路径，替换应用后可从侧栏打开原聊天继续。本次已验证旧版写入、新版读取并携带旧上下文续聊；这不代表未来任意数据格式变更均无需迁移。退出时未完成的任务会标记中断，不自动重跑。终端 CLI 的输入历史与桌面完整聊天存储并非同一个恢复入口。
 
@@ -115,6 +115,8 @@ java -cp target/xhlcli-1.0.1.jar com.xhlcli.desktop.DesktopMain
 | `config.get` | 可选 `sessionId` 或 `projectId` |
 | `config.save` | 上述上下文与 `provider/model/baseUrl/apiKey` |
 | `config.test` | 上述上下文与已保存的 `model` |
+| `plan.respond` | `sessionId`、`planId`、`action`（`execute/supplement/cancel`）与可选备注 `notes` |
+| `traces.list` / `get` / `step` / `export` | 按项目/会话/状态查询执行轨迹时间线、懒加载单步原文或导出脱敏轨迹 |
 
 `approvalMode` 只接受 `on-request` 或 `auto`，非法值拒绝且不修改设置；旧会话缺失或未知值恢复为 `on-request`。保存成功后才继续等待中的审批，保存失败保留原模式；自动批准产生 `approval.automatic` 事件（含 `id/request`），原人工卡片随后收到 `approval.resolved`。
 

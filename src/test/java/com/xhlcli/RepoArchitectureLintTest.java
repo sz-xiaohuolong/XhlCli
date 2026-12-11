@@ -75,6 +75,44 @@ class RepoArchitectureLintTest {
             "AWS 访问密钥", Pattern.compile("AKIA[0-9A-Z]{16}"),
             "GitHub 令牌", Pattern.compile("ghp_[A-Za-z0-9]{30,}"),
             "私钥", Pattern.compile("-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----"));
+    private static final Map<String, Pattern> DOC_NAMING_RULES = Map.of(
+            "docs/prd", Pattern.compile("^[a-z0-9][a-z0-9-]*\\.md$"),
+            "docs/specs", Pattern.compile("^\\d{4}-\\d{2}-\\d{2}-[a-z0-9][a-z0-9-]*-design\\.md$"),
+            "docs/plans", Pattern.compile("^\\d{4}-\\d{2}-\\d{2}-[a-z0-9][a-z0-9-]*\\.md$"),
+            "docs/engineering", Pattern.compile(
+                    "^(?:[a-z0-9][a-z0-9-]*-verification|\\d{4}-\\d{2}-\\d{2}-[a-z0-9][a-z0-9-]*-research)\\.md$"));
+    // 冻结既有历史文档命名，只约束后续新增文档；禁止新增目录 README 冗余索引。
+    private static final Set<String> LEGACY_DOC_NAMES = Set.of(
+            "docs/prd/v1.0.1-user-config-api-key.md",
+            "docs/prd/v1.1-trusted-task-lifecycle.md",
+            "docs/specs/2026-10-07-v1.0.1-user-config-api-key-design.md",
+            "docs/specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md",
+            "docs/specs/2026-11-06-desktop-mvp.md",
+            "docs/specs/2026-11-06-memory-recall.md",
+            "docs/specs/2026-11-15-headroom-context-optimization.md",
+            "docs/plans/2026-10-07-v1.0.1-user-config-api-key.md",
+            "docs/plans/2026-10-16-v1.1-trusted-task-lifecycle.md",
+            "docs/engineering/code-search-golden-set.md",
+            "docs/engineering/codebase-rag-evaluation.md",
+            "docs/engineering/mcp-evaluation.md",
+            "docs/engineering/multi-agent-evaluation.md",
+            "docs/engineering/multi-model-evaluation.md",
+            "docs/engineering/multimodal-evaluation.md",
+            "docs/engineering/parallel-execution-benchmark.md",
+            "docs/engineering/plan-and-execute-evaluation.md",
+            "docs/engineering/release-and-website-evaluation.md",
+            "docs/engineering/research-2026-10-16/claude-code.md",
+            "docs/engineering/research-2026-10-16/optimized-prompt.md",
+            "docs/engineering/research-2026-10-16/qoder.md",
+            "docs/engineering/research-2026-10-16/verification.md",
+            "docs/engineering/runtime-and-task-evaluation.md",
+            "docs/engineering/skill-and-prompt-evaluation.md",
+            "docs/engineering/snapshot-and-recovery-evaluation.md",
+            "docs/engineering/source-adoption-map.md",
+            "docs/engineering/terminal-productization-evaluation.md",
+            "docs/engineering/v1.1-trusted-task-lifecycle-verification.md",
+            "docs/engineering/web-and-browser-evaluation.md",
+            "docs/engineering/xhlcli-claude-qoder-review-2026-10-16.md");
     private static List<JavaSource> sources;
 
     @BeforeAll
@@ -294,6 +332,80 @@ class RepoArchitectureLintTest {
         assertNoViolations("README.md 存在失效的本地文件或图片链接", broken);
     }
 
+    @Test
+    void docsLocalLinksResolveWithoutAbsoluteMachinePaths() throws IOException {
+        List<Path> markdownFiles = new ArrayList<>();
+        for (String topDoc : List.of("AGENTS.md", "CHANGELOG.md", "DESIGN.md", "GLOSSARY.md",
+                "PRODUCT.md", "README.md", "desktop/README.md")) {
+            Path path = ROOT.resolve(topDoc);
+            if (Files.isRegularFile(path)) {
+                markdownFiles.add(path);
+            }
+        }
+        for (Path path : filesUnder("docs")) {
+            if (path.toString().endsWith(".md")) {
+                markdownFiles.add(path);
+            }
+        }
+        Pattern markdownLink = Pattern.compile("\\[[^\\]]*\\]\\(([^)\\s]+)(?:\\s+\"[^\"]*\")?\\)");
+        List<String> violations = new ArrayList<>();
+        for (Path file : markdownFiles) {
+            String stripped = stripMarkdownCode(Files.readString(file, StandardCharsets.UTF_8));
+            String[] lines = stripped.split("\n", -1);
+            for (int i = 0; i < lines.length; i++) {
+                var matcher = markdownLink.matcher(lines[i]);
+                while (matcher.find()) {
+                    String target = matcher.group(1).strip();
+                    if (target.isEmpty() || target.startsWith("#") || target.startsWith("http://")
+                            || target.startsWith("https://") || target.startsWith("mailto:")) {
+                        continue;
+                    }
+                    if (target.startsWith("file://")) {
+                        violations.add(relative(file) + ":" + (i + 1) + " 禁止硬编码本机 file:// 路径：" + target);
+                        continue;
+                    }
+                    String clean = target.split("#", 2)[0].split("\\?", 2)[0].strip();
+                    if (clean.isEmpty()) {
+                        continue;
+                    }
+                    Path resolved = file.getParent().resolve(clean).normalize();
+                    if (!resolved.startsWith(ROOT) || !Files.exists(resolved)) {
+                        violations.add(relative(file) + ":" + (i + 1) + " 失效链接：" + target);
+                    }
+                }
+            }
+        }
+        assertNoViolations("仓库 Markdown 文档存在失效本地链接或本机绝对路径", violations);
+    }
+
+    @Test
+    void docsFollowIncrementalNamingContractWithFrozenLegacyExceptions() throws IOException {
+        List<String> violations = new ArrayList<>();
+        for (var entry : DOC_NAMING_RULES.entrySet()) {
+            String directory = entry.getKey();
+            Pattern rule = entry.getValue();
+            Path dirPath = ROOT.resolve(directory);
+            for (Path file : filesUnder(directory)) {
+                if (!file.toString().endsWith(".md")) {
+                    continue;
+                }
+                String relRepo = relative(file);
+                String relDir = dirPath.relativize(file).toString().replace('\\', '/');
+                if (relDir.equalsIgnoreCase("README.md")) {
+                    violations.add(relRepo + " 禁止在子目录维护冗余 README.md 索引（请统一使用 docs/PROJECT.md）");
+                    continue;
+                }
+                if (LEGACY_DOC_NAMES.contains(relRepo)) {
+                    continue;
+                }
+                if (relDir.contains("/") || !rule.matcher(relDir).matches()) {
+                    violations.add(relRepo + " 不符合增量文档命名契约（期望匹配 " + rule.pattern() + "）");
+                }
+            }
+        }
+        assertNoViolations("docs/ 下新增文档不符合统一命名契约", violations);
+    }
+
     private static List<String> xmlValues(Document document, String expression) throws Exception {
         NodeList nodes = (NodeList) XPathFactory.newInstance().newXPath()
                 .evaluate(expression, document, XPathConstants.NODESET);
@@ -348,6 +460,35 @@ class RepoArchitectureLintTest {
             return value.substring(1, value.length() - 1);
         }
         return value;
+    }
+
+    private static String stripMarkdownCode(String markdown) {
+        StringBuilder out = new StringBuilder(markdown.length());
+        String fence = null;
+        String[] lines = markdown.replace("\r\n", "\n").split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            String trimmed = line.stripLeading();
+            if (fence == null) {
+                if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+                    char marker = trimmed.charAt(0);
+                    int len = 0;
+                    while (len < trimmed.length() && trimmed.charAt(len) == marker) {
+                        len++;
+                    }
+                    fence = String.valueOf(marker).repeat(len);
+                    out.append('\n');
+                    continue;
+                }
+                out.append(line.replaceAll("`[^`]*`", "")).append('\n');
+            } else {
+                if (trimmed.startsWith(fence) && trimmed.substring(fence.length()).isBlank()) {
+                    fence = null;
+                }
+                out.append('\n');
+            }
+        }
+        return out.toString();
     }
 
     private static String location(JavaSource source, Node node) {

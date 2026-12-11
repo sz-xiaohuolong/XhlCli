@@ -581,10 +581,10 @@ java -jar target/xhlcli-0.1.0-SNAPSHOT.jar --version
 
 ## Documentation
 
-- [Product requirements](../../PRD.md)
-- [Research](../../RESEARCH.md)
-- [Technical design](../../TECH_DESIGN.md)
-- [Roadmap](../../ROADMAP.md)
+- [Product requirements](../PRD.md)
+- [Research](../RESEARCH.md)
+- [Technical design](../TECH_DESIGN.md)
+- [Roadmap](../ROADMAP.md)
 - [Contributing](../../CONTRIBUTING.md)
 
 ## Security

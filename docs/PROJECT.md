@@ -5,8 +5,6 @@
 
 ---
 
-前次后台任务交付：[实施计划](plans/2026-11-06-task-background-lifecycle.md) · [用户能力、人工验收与业务流程](engineering/task-background-lifecycle-verification.md)。
-
 ## 1. 当前项目定位 (Current Positioning)
 
 - **Project Name**: XhlCLI (小火龙终端 Coding Agent)
@@ -20,8 +18,6 @@
 ---
 
 ## 2. 事实源映射矩阵 (Document Map)
-
-Headroom 工具正文压缩：[需求](prd/headroom-context-optimization.md) · [方案](specs/2026-11-15-headroom-context-optimization.md) · [实施计划](plans/2026-11-15-headroom-context-optimization.md) · [验收与使用说明](engineering/headroom-context-optimization-verification.md)。实际交付状态见 PROGRESS。
 
 按职责区分持续演进事实源、当前 Release 制品和已发布阶段封存制品：
 
@@ -55,15 +51,7 @@ Headroom 工具正文压缩：[需求](prd/headroom-context-optimization.md) · 
 | [`docs/plans/`](plans/) | 实施任务、依赖、测试接缝与完成条件 | 小任务复用已有记录；不为每个切片新建文档套件 |
 | [`docs/engineering/`](engineering/) | 调研、评测、逐项验收与必要证据 | 区分原历史摘要、实测通过与未验证项，不补造运行结果 |
 
-使用 `vibe-workflow` 继续开发时沿用以上目录。项目规则见 [AGENTS](../AGENTS.md)，当前执行事实见 [PROGRESS](PROGRESS.md)；版本只通过下表关联正文，不复制材料到另一套目录。
-
-长期记忆召回：[需求](prd/memory-recall.md) · [设计](specs/2026-11-06-memory-recall.md) · [计划](plans/2026-11-06-memory-recall.md) · [验收与评测](engineering/memory-recall-verification.md)。
-
-前次 Phase 19：[需求](prd/phase-19-team-routing-and-replanning.md) · [设计](specs/2026-11-06-phase-19-team-routing-and-replanning-design.md) · [实施计划](plans/2026-11-06-phase-19-team-routing-and-replanning.md) · [验收与使用说明](engineering/team-routing-and-replanning-verification.md)。
-
-Phase 20 前台单 Agent 失败反思与修复复验：[需求草案](prd/phase-20-verification-repair.md) · [反思与验证闭环调研](RESEARCH.md#101-agent-反思与验证闭环调研)。
-
-后续独立规划 v1.1：[需求与验收条件](prd/v1.1-trusted-task-lifecycle.md) · [拟议设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md) · [实施计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md) · [验收矩阵](engineering/v1.1-trusted-task-lifecycle-verification.md)。
+使用 `vibe-workflow` 继续开发时沿用以上目录。项目规则与增量命名契约见 [AGENTS](../AGENTS.md)，当前执行事实见 [PROGRESS](PROGRESS.md)；版本只通过下表关联正文，不复制材料到另一套目录。
 
 ---
 
@@ -92,14 +80,16 @@ Phase 20 前台单 Agent 失败反思与修复复验：[需求草案](prd/phase-
 | **v1.0** Phase 18 官网与开源发布 | [需求](prd/phase-18-open-source-release.md) | [设计](specs/2026-10-07-phase-18-release-and-website-design.md) | [计划](plans/2026-10-07-phase-18-release-and-website.md) | [验收](engineering/release-and-website-evaluation.md) | v1.0.0 |
 | **v1.0.1** 全局配置 API Key | [需求](prd/v1.0.1-user-config-api-key.md) | [设计](specs/2026-10-07-v1.0.1-user-config-api-key-design.md) | [计划](plans/2026-10-07-v1.0.1-user-config-api-key.md) | [验收](engineering/historical-release-verification.md) | v1.0.1 |
 | **Phase 19** 自动 Team 与失败重规划 | [需求](prd/phase-19-team-routing-and-replanning.md) | [设计](specs/2026-11-06-phase-19-team-routing-and-replanning-design.md) | [计划](plans/2026-11-06-phase-19-team-routing-and-replanning.md) | [验收](engineering/team-routing-and-replanning-verification.md) | 代码同步，不打 Tag；pom 仍为 1.0.1 |
-| **Phase 20** 前台单 Agent 失败反思与修复复验 | [需求草案](prd/phase-20-verification-repair.md) | 待确认 | 待确认 | 待确认 | `DRAFT`，尚未实施 |
+| **后台只读任务可靠性** | 承接 [v1.1 REQ-02～04](prd/v1.1-trusted-task-lifecycle.md) 子集 | 见 [TECH_DESIGN](TECH_DESIGN.md) | [计划](plans/2026-11-06-task-background-lifecycle.md) | [验收](engineering/task-background-lifecycle-verification.md) | 代码同步，不打 Tag |
+| **Phase 20** 前台单 Agent 失败反思与修复复验 | [需求草案](prd/phase-20-verification-repair.md)（调研见 [RESEARCH](RESEARCH.md#101-agent-反思与验证闭环调研)） | 待确认 | 待确认 | 待确认 | `DRAFT`，尚未实施 |
 | **记忆召回第一版** | [需求](prd/memory-recall.md) | [设计](specs/2026-11-06-memory-recall.md) | [计划](plans/2026-11-06-memory-recall.md) | [验收](engineering/memory-recall-verification.md) | 代码同步，不打 Tag；pom 仍为 1.0.1 |
-| **桌面 MVP** | [需求](prd/desktop-codex-ui.md) | [设计](specs/2026-11-06-desktop-mvp.md) | [计划](plans/2026-11-06-desktop-mvp.md) | [验收](engineering/desktop-mvp-verification.md) | 代码同步与本机应用，不打 Tag |
+| **桌面 MVP 与定时任务** | [需求](prd/desktop-codex-ui.md) | [设计](specs/2026-11-06-desktop-mvp.md) | [MVP 计划](plans/2026-11-06-desktop-mvp.md)、[定时计划](plans/2026-11-06-desktop-schedules.md) | [MVP 验收](engineering/desktop-mvp-verification.md)、[定时验收](engineering/desktop-schedules-verification.md) | 代码同步与本机应用，不打 Tag |
+| **Headroom 工具正文压缩** | [需求](prd/headroom-context-optimization.md) | [设计](specs/2026-11-15-headroom-context-optimization.md) | [计划](plans/2026-11-15-headroom-context-optimization.md) | [验收](engineering/headroom-context-optimization-verification.md) | 代码同步，不打 Tag |
 | **桌面 Plan 与 Diff 批注** | [需求](prd/desktop-plan-diff-annotations.md) | [设计](specs/2026-11-17-desktop-plan-diff-annotations-design.md) | [计划](plans/2026-11-17-desktop-plan-diff-annotations.md) | [验收](engineering/desktop-plan-diff-annotations-verification.md) | 代码同步，不打 Tag |
 | **多 Agent 最小化评估** | [需求](prd/multi-agent-minimal-evaluation.md) | [设计](specs/2026-11-30-multi-agent-minimal-evaluation-design.md) | [计划](plans/2026-11-30-multi-agent-minimal-evaluation.md) | [验收与实测](engineering/multi-agent-minimal-evaluation-verification.md) | 代码同步，不打 Tag |
-| **Agent 四维自动化评估流水线** | [需求](prd/agent-evaluation-pipeline.md) | [设计](specs/2026-12-10-agent-evaluation-pipeline-design.md) | [计划](plans/2026-12-10-agent-evaluation-pipeline.md) | [验收](engineering/agent-evaluation-pipeline-verification.md) | 扩展现有评测，不打 Tag |
 | **混合分层上下文压缩** | [需求](prd/hybrid-context-compaction.md) | [设计](specs/2026-12-02-hybrid-context-compaction-design.md) | [计划](plans/2026-12-02-hybrid-context-compaction.md) | [验收记录](engineering/hybrid-context-compaction-verification.md) | PR #1 合入 `main`，不打 Tag |
-| **Agent 执行轨迹与 `/trace`** | [需求](prd/agent-trace-observability.md) | [设计](specs/2026-12-08-agent-trace-observability-design.md) | [计划](plans/2026-12-08-agent-trace-observability.md) | [验收与人工步骤](engineering/agent-trace-observability-verification.md) | 本地提交待推送 `origin/main`，不打 Tag |
+| **Agent 执行轨迹与 `/trace`** | [需求](prd/agent-trace-observability.md) | [设计](specs/2026-12-08-agent-trace-observability-design.md) | [计划](plans/2026-12-08-agent-trace-observability.md) | [验收与人工步骤](engineering/agent-trace-observability-verification.md) | 已合入 `main` 并推送，不打 Tag |
+| **Agent 四维自动化评估流水线** | [需求](prd/agent-evaluation-pipeline.md) | [设计](specs/2026-12-10-agent-evaluation-pipeline-design.md) | [计划](plans/2026-12-10-agent-evaluation-pipeline.md) | [验收](engineering/agent-evaluation-pipeline-verification.md) | 已合入 `main` 并推送，不打 Tag |
 | **v1.1** 可信任务生命周期 | [需求](prd/v1.1-trusted-task-lifecycle.md) | [设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md) | [计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md) | [验收](engineering/v1.1-trusted-task-lifecycle-verification.md) | 未发布，目标 v1.1.0 |
 
 ---
@@ -109,7 +99,7 @@ Phase 20 前台单 Agent 失败反思与修复复验：[需求草案](prd/phase-
 | 目的 | 命令 | 备注 |
 | :--- | :--- | :--- |
 | **环境检查** | `java -version` | 必须为 Java 21+ (`export JAVA_HOME=/opt/homebrew/opt/openjdk`) |
-| **全量自动化测试** | `./mvnw test` | 当前结果见 Phase 19 验收；v1.1 独立验收尚未执行 |
+| **全量自动化测试** | `./mvnw test` | 最新测试结果与环境限制见 [PROGRESS](PROGRESS.md) |
 | **单测运行** | `./mvnw test -Dtest=<TestClass>` | 运行指定测试类 |
 | **打包产物** | `./mvnw package -DskipTests` | 构建 `target/xhlcli-1.0.1.jar` 可执行 Fat JAR |
 | **离线 Team 终端验收** | `python3 scripts/team_acceptance_demo.py` | 先打包；临时目录、本地假模型，无需真实 Key |

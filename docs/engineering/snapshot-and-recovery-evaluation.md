@@ -76,7 +76,7 @@ Phase 16 采用 **Side-History 隔离快照架构**：
 
 ## 3. 端到端验收物证 (`SnapshotGoldenTest`)
 
-工程端到端验收套件 [`SnapshotGoldenTest.java`](file:///Users/daiyifei/Documents/code/agent-cli/xhlcli/src/test/java/com/xhlcli/snapshot/SnapshotGoldenTest.java) 模拟真实项目全链路工作流：
+工程端到端验收套件 [`SnapshotGoldenTest.java`](../../src/test/java/com/xhlcli/snapshot/SnapshotGoldenTest.java) 模拟真实项目全链路工作流：
 1. **真实宿主 Git 环境准备**：项目包含真实的 `.git` 仓库并完成用户自己的 `Initial commit by user`；
 2. **Turn 1 正常迭代**：Agent 增加 `Utils.java` 并更新 `App.java`，快照系统生成 `pre-turn` 与 `post-turn` 快照；
 3. **Turn 2 严重事故模拟**：Agent 误删 `README.md`，将 `App.java` 篡改为语法错误的损坏代码，并遗留孤儿垃圾文件 `temp_junk.log`；

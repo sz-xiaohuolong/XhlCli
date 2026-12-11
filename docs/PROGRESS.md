@@ -1,6 +1,6 @@
 # XhlCLI 项目全局进度 (Progress)
 
-> **首屏摘要**：已完成「Agent 四维自动化评估流水线」（范围内 `VERIFIED`）；14 项新增 CLI 回归、Java 846 项（1 项既有跳过）、桌面 31 项通过，新版离线 48/48，真实单 Agent 抽测与用例修正证据已保存。唯一桌面应用已原地更新，代码随本次提交同步当前分支；本次不发布版本。
+> **首屏摘要**：已完成「Agent 四维自动化评估流水线」（范围内 `VERIFIED`），并补齐架构/安全/桌面/文档自动护栏（`RepoArchitectureLintTest`、`desktop/test/repo-hygiene.test.cjs` 与 `SecretRedactor` 脱敏加固）；当前 `main` 全量验证通过 Java 859 项（1 项既有 `HeadroomLiveTest` 跳过）、桌面 36 项。唯一桌面应用已原地更新；本次不发布版本。
 
 ## 当前任务：Agent 四维自动化评估流水线（2026-12-10）
 
@@ -109,10 +109,10 @@ task：功能开发、独立审查与真实 JAR 离线验收完成；`./mvnw ver
 - **Operational Status**: `ACTIVE`（文档归并完成，下一步为技术能力核实与具体方案评审）
 - **Verification Status / Shipping Authorization**: `UNVERIFIED / NOT_REQUESTED`（针对 v1.1 功能）
 - **Current Task / Next Task（v1.1 独立规划）**: 文档归并与维护规则更新已完成；后续核对 `TASK-01`；独立 task 交付已覆盖部分 REQ-02～04，不替代完整 Release 计划
-- **Last Stable Commit**: `690a4e17578369c62eef04b5b426e994b8b1d153`
-- **Last Stable Tag**: `v1.0.0` (Commit: `2741d36`)
-- **Working Tree**: 当前任务为桌面 MVP 适配；记忆召回、后台任务及技能入口的已提交成果保留。完整 v1.1 仍未交付，Git 状态以本次同步结果核验。
-- **Last Audited Date**: v1.1 研究基线为 2026-10-16；Phase 19 的实际验证另见本次验收。
+- **Last Stable Commit**: 以 `origin/main` 最新提交为准（v1.1 历史调研基线提交 `690a4e17`）
+- **Last Stable Tag**: `v1.0.1`（历史基线 `v1.0.0` Commit: `2741d36`）
+- **Working Tree**: 最近交付为 Agent 四维自动化评估流水线与工程护栏整理；记忆召回、后台任务、桌面端、混合压缩与 `/trace` 均已合入 `main`。完整 v1.1 仍未交付，Git 状态以当前远程引用核验。
+- **Last Audited Date**: 2026-12-11（文档与护栏对齐；v1.1 研究基线为 2026-10-16）。
 - **Document Map**: [`docs/PROJECT.md`](PROJECT.md)
 - **Architecture Baseline**: [`docs/TECH_DESIGN.md`](TECH_DESIGN.md)
 - **Changelog**: [`CHANGELOG.md`](../CHANGELOG.md)
@@ -145,6 +145,15 @@ task：功能开发、独立审查与真实 JAR 离线验收完成；`./mvnw ver
 | **Phase 18** (`v1.0.0`) | 现代化静态官网 (`website/`)、终端模拟器、指令速查表、Vercel 部署、`install.sh` | `VERIFIED` | 静态官网评测报告与发版 |
 | **Patch 1.0.1** (`v1.0.1`) | 全局用户配置 `~/.xhlcli/config.json` 支持 API Key 与多 Provider 级联 | `VERIFIED` | 525 项测试全绿，jar 冒烟通过 |
 | **Phase 19** | 自动 Team、失败重规划、结果上下文交接与输入历史修复 | `VERIFIED`（离线验收，已同步远程） | [需求](prd/phase-19-team-routing-and-replanning.md) → [验收](engineering/team-routing-and-replanning-verification.md) |
+| **后台只读任务可靠性** | `/task` 独立只读隔离、文件锁防重、失联标失败与跨实例取消 | `VERIFIED`（离线验收，已同步远程） | [计划](plans/2026-11-06-task-background-lifecycle.md) → [验收](engineering/task-background-lifecycle-verification.md) |
+| **记忆召回第一版** | 主对话按需记忆召回，降低无关条目注入与 Token 消耗 | `VERIFIED`（离线验收，已同步远程） | [需求](prd/memory-recall.md) → [验收](engineering/memory-recall-verification.md) |
+| **桌面 MVP 与定时任务** | Electron/React 桌面端、私有 stdio 协议、技能管理、推理强度与每日定时任务 | `VERIFIED`（离线核心闭环，已同步远程） | [需求](prd/desktop-codex-ui.md) → [MVP 验收](engineering/desktop-mvp-verification.md)、[定时验收](engineering/desktop-schedules-verification.md) |
+| **Headroom 工具正文压缩** | 默认关闭的本机无损工具正文压缩，保留原始历史与调用控制字段 | `VERIFIED`（本地与真实对照，已同步远程） | [需求](prd/headroom-context-optimization.md) → [验收](engineering/headroom-context-optimization-verification.md) |
+| **桌面 Plan 与 Diff 批注** | Plan 划词批注/双栏精审、备注直接执行与 Diff 行内评论回发 | `VERIFIED`（含 Electron CDP 回归，已同步远程） | [需求](prd/desktop-plan-diff-annotations.md) → [验收](engineering/desktop-plan-diff-annotations-verification.md) |
+| **多 Agent 最小化评估** | 分角色 Token/耗时计量与 6 题三组同模型对照评测框架 | `VERIFIED`（离线与真实对照，已同步远程） | [需求](prd/multi-agent-minimal-evaluation.md) → [验收](engineering/multi-agent-minimal-evaluation-verification.md) |
+| **混合分层上下文压缩** | Token EMA 校准、零 LLM 语义折叠归档与分批滚动摘要回滚 | `VERIFIED`（PR #1 合入 `main`） | [需求](prd/hybrid-context-compaction.md) → [验收](engineering/hybrid-context-compaction-verification.md) |
+| **Agent 执行轨迹与 `/trace`** | 双轨轨迹存储、CLI `/trace` 四级钻取与桌面端轨迹检查面板 | `VERIFIED`（离线回归，已同步远程） | [需求](prd/agent-trace-observability.md) → [验收](engineering/agent-trace-observability-verification.md) |
+| **Agent 四维自动化评估流水线** | 8 题四维客观/效率/安全/决策矩阵、独立评审校准与证据留存 | `VERIFIED`（离线与单 Agent 抽测，已同步远程） | [需求](prd/agent-evaluation-pipeline.md) → [验收](engineering/agent-evaluation-pipeline-verification.md) |
 | **v1.1**（目标 `v1.1.0`） | R01～R07 修复、能力声明校准 | `SPECIFIED`；设计 `PROPOSED`，计划 `DRAFT` | [需求](prd/v1.1-trusted-task-lifecycle.md) → [设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md) → [计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md) → [待执行验收](engineering/v1.1-trusted-task-lifecycle-verification.md) |
 
 ---

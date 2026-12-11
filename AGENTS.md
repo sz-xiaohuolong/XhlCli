@@ -56,7 +56,12 @@
 ## 7. 本项目的文档维护约定
 
 - 使用 `vibe-workflow` 时沿用现有目录：需求与验收条件放 `docs/prd/`，目标技术方案放 `docs/specs/`，实施任务放 `docs/plans/`，研究与实际验收证据放 `docs/engineering/`；不创建平行的工作流文档目录或版本正文副本。
-- `docs/PROJECT.md` 是唯一文档地图与版本追溯索引；`docs/PROGRESS.md` 是唯一当前执行进度。索引只关联事实源，不复制正文或完整进度表。
+- **增量文档命名契约**（新需求四件套共享同一小写连字符 `<slug>`，老文件冻结豁免，新增不合规由 `RepoArchitectureLintTest` 自动拦截）：
+  - 需求：`docs/prd/<slug>.md`
+  - 设计：`docs/specs/YYYY-MM-DD-<slug>-design.md`
+  - 计划：`docs/plans/YYYY-MM-DD-<slug>.md`
+  - 验收/调研：`docs/engineering/<slug>-verification.md` 或 `docs/engineering/YYYY-MM-DD-<slug>-research.md`
+- `docs/PROJECT.md` 是唯一文档地图与版本追溯索引；`docs/PROGRESS.md` 是唯一当前执行进度。索引只关联事实源，不复制正文或完整进度表，不另建子目录 `README.md` 索引。
 - 同一份 PRD 可承接目标说明与行为规格职责，不为模板名称另建内容重复的 Brief/SPEC；小改动复用已有任务记录，不机械生成整套文档。
 - 拟议方案保留在 `docs/specs/` 并标明状态；实现并验证后，将成立部分同步到 `docs/TECH_DESIGN.md`。通过需求、验收、任务编号和证据链接追溯版本。
 - 已发布材料保留当时的决定、正文和验收结论；历史状态的解释由索引和原证据承接，不将本次整理冒充重新批准、实现或验证。
@@ -71,7 +76,7 @@
 <!-- vibe-workflow:stack-rules:start -->
 ## 项目技术栈与工程规范
 
-- **技术栈**：核心 CLI 与引擎为 Java 21（`pom.xml` `maven.compiler.release=21`，Maven Wrapper `./mvnw`），主要依赖 OkHttp 5.5.0、Jackson 2.22.2、JLine 4.3.1、SQLite JDBC 3.49.1.0、JavaParser 3.28.0、JGit 7.6.0、JUnit 5.10.2；桌面端 `desktop/` 为 Electron 45.2.3 + React 19.3.1 + esbuild 0.28.2（Node 原生 `node --test`）。
+- **技术栈**：核心 CLI 与引擎为 Java 21（`pom.xml` `maven.compiler.release=21`，Maven Wrapper `./mvnw`）；桌面端 `desktop/` 为 Electron + React + esbuild（Node 原生 `node --test`）。具体依赖及版本号以 `pom.xml` 与 `desktop/package.json` 为唯一事实源。
 - **常用命令**：
   - Java 全量测试：`./mvnw test`；定向测试：`./mvnw test -Dtest=<TestClass>`
   - 构建可执行 Fat JAR：`./mvnw package -DskipTests`（产物 `target/xhlcli-1.0.1.jar`）
@@ -83,7 +88,7 @@
   - `desktop/`：Electron/React 桌面适配层，UI 视觉系统规范见 `DESIGN.md`（与技术架构 `docs/TECH_DESIGN.md` 区分）
   - `scripts/`：验收与基准脚本；`docs/`：工程文档事实源（按第 7 节分工）
 - **自动化护栏与项目黄金规则**：
-  1. 架构包隔离、依赖白名单、Java 21/入口配置、禁止 `StructuredTaskScope`、禁止新增静默 `IOException` 吞吐与凭据泄漏、以及 `README.md` 本地链接完整性由 `RepoArchitectureLintTest` 自动强制检查；Electron 沙箱、权限边界与纯图标按钮无障碍由 `desktop/test/repo-hygiene.test.cjs` 强制检查；`PLANNER`/`REVIEWER` 禁用工具由 `SubAgentTest` 强制检查。
+  1. 架构包隔离、依赖白名单、Java 21/入口配置、禁止 `StructuredTaskScope`、禁止新增静默 `IOException` 吞吐与凭据泄漏、以及 `README.md`/`docs/` 本地链接完整性与新增文档命名契约由 `RepoArchitectureLintTest` 自动强制检查；Electron 沙箱、权限边界与纯图标按钮无障碍由 `desktop/test/repo-hygiene.test.cjs` 强制检查；`PLANNER`/`REVIEWER` 禁用工具由 `SubAgentTest` 强制检查。
   2. 所有文件写入、命令执行与持久化状态更新须遵循工作区路径校验与锁/原子替换；诊断日志、错误摘要与评测报告严禁写入未脱敏凭据。
   3. 严格区分离线 Mock 验证与真实模型/环境验证；未实际运行的场景不得声明为 `VERIFIED`。
   4. 临时原始日志或截图如需留存，统一放入 `.evidence/`（Git 忽略），文档只保留命令、摘要与指针。
