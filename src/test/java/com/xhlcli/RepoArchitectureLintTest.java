@@ -335,8 +335,9 @@ class RepoArchitectureLintTest {
     @Test
     void docsLocalLinksResolveWithoutAbsoluteMachinePaths() throws IOException {
         List<Path> markdownFiles = new ArrayList<>();
-        for (String topDoc : List.of("AGENTS.md", "CHANGELOG.md", "DESIGN.md", "GLOSSARY.md",
-                "PRODUCT.md", "README.md", "desktop/README.md")) {
+        for (String topDoc : List.of("AGENTS.md", "CHANGELOG.md", "DESIGN.md",
+                "PRODUCT.md", "README.md", "desktop/README.md",
+                ".github/CONTRIBUTING.md", ".github/CODE_OF_CONDUCT.md", ".github/SECURITY.md")) {
             Path path = ROOT.resolve(topDoc);
             if (Files.isRegularFile(path)) {
                 markdownFiles.add(path);

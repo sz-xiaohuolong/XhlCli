@@ -26,7 +26,7 @@
 | 职责类别 | 实际路径 | 事实所有权与说明 |
 | :--- | :--- | :--- |
 | **Agent 行为准则与入口** | [`AGENTS.md`](../AGENTS.md) | 用户指定的通用工作约定、事实源入口与修改边界 |
-| **项目术语表** | [`GLOSSARY.md`](../GLOSSARY.md) | 需求、设计和验收记录中统一使用的项目术语 |
+| **项目术语表** | [`docs/GLOSSARY.md`](GLOSSARY.md) | 需求、设计和验收记录中统一使用的项目术语 |
 | **项目定位与资产映射** | [`docs/PROJECT.md`](PROJECT.md) | 当前定位、Release 状态、文档地图与追溯索引 |
 | **项目全局执行进度** | [`docs/PROGRESS.md`](PROGRESS.md) | 当前 Workflow 状态、Release 状态、Last Stable Commit 与验证物证 |
 | **真实架构事实源** | [`docs/TECH_DESIGN.md`](TECH_DESIGN.md) | 现有全局设计与实现记录；当前行为结合代码和审查证据核验，v1.1 目标方案单独维护 |
