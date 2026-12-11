@@ -29,8 +29,23 @@ class SecretRedactorTest {
 
     @Test
     void preservesSafeDiagnostics() {
-        String input = "provider=deepseek model=deepseek-v4-flash status=429";
+        String input = "provider=deepseek model=deepseek-v4-flash status=429 "
+                + "{\"totalTokens\":1234,\"inputTokens\":500,\"outputTokens\":200,\"max_tokens\":4096}";
 
-        assertTrue(SecretRedactor.redact(input, null).contains(input));
+        String redacted = SecretRedactor.redact(input, null);
+        assertTrue(redacted.contains(input));
+    }
+
+    @Test
+    void redactsUrlQueryAndHeaderCredentialsWithoutOverRedactingCounters() {
+        String input = "url=https://api.example.com/v1?api_key=qs-secret-1&token=qs-secret-2 "
+                + "headers={\"x-api-key\":\"hdr-secret-3\",\"Authorization\":\"Bearer hdr-secret-4\"} "
+                + "usage={\"totalTokens\":99}";
+        String redacted = SecretRedactor.redact(input, null);
+        assertFalse(redacted.contains("qs-secret-1"));
+        assertFalse(redacted.contains("qs-secret-2"));
+        assertFalse(redacted.contains("hdr-secret-3"));
+        assertFalse(redacted.contains("hdr-secret-4"));
+        assertTrue(redacted.contains("\"totalTokens\":99"));
     }
 }

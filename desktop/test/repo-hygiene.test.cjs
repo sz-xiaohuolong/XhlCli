@@ -58,3 +58,20 @@ test('桌面端源码不引入绕过底层安全边界的完整访问开关',()=
     assert.doesNotMatch(text,/full[-_ ]?access|dangerouslySkipPermissions|bypass[-_ ]?all/i,file);
   }
 });
+
+test('桌面端纯图标按钮必须提供 aria-label 或 title 无障碍名称',()=>{
+  const files=walkFiles(path.join(desktopDir,'src'),['.jsx']);
+  const missing=[];
+  for(const file of files){
+    const text=fs.readFileSync(file,'utf8');
+    for(const match of text.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)){
+      const attrs=match[1],body=match[2];
+      const hasTextSpan=/<span\b[^>]*>[^<]+<\/span>/.test(body);
+      const plainText=body.replace(/<[^>]+>/g,'').replace(/\{[^}]+\}/g,'').trim();
+      if(!hasTextSpan&&!plainText&&body.includes('<')&&!/\baria-label\s*=|\btitle\s*=/.test(attrs)){
+        missing.push(`${path.relative(desktopDir,file)}: ${match[0].slice(0,80)}`);
+      }
+    }
+  }
+  assert.deepEqual(missing,[]);
+});

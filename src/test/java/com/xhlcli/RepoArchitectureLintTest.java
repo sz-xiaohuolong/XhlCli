@@ -274,6 +274,26 @@ class RepoArchitectureLintTest {
         assertNoViolations("源码中出现疑似真实凭据", violations);
     }
 
+    @Test
+    void readmeLocalLinksAndImagesResolve() throws IOException {
+        String readme = Files.readString(ROOT.resolve("README.md"), StandardCharsets.UTF_8);
+        List<String> broken = new ArrayList<>();
+        Pattern linkPattern = Pattern.compile("(?:\\[[^\\]]*\\]\\(([^)]+)\\)|\\b(?:src|href)=[\"']([^\"']+)[\"'])");
+        var matcher = linkPattern.matcher(readme);
+        while (matcher.find()) {
+            String target = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            if (target == null || target.isBlank() || target.startsWith("#")
+                    || target.startsWith("http://") || target.startsWith("https://") || target.startsWith("mailto:")) {
+                continue;
+            }
+            String clean = target.split("#", 2)[0].split("\\?", 2)[0].strip();
+            if (!clean.isEmpty() && !Files.exists(ROOT.resolve(clean).normalize())) {
+                broken.add(target);
+            }
+        }
+        assertNoViolations("README.md 存在失效的本地文件或图片链接", broken);
+    }
+
     private static List<String> xmlValues(Document document, String expression) throws Exception {
         NodeList nodes = (NodeList) XPathFactory.newInstance().newXPath()
                 .evaluate(expression, document, XPathConstants.NODESET);

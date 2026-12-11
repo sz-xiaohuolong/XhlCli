@@ -6,9 +6,9 @@ import java.util.regex.Pattern;
 public final class SecretRedactor {
     private static final Pattern BEARER = Pattern.compile("(?i)(Bearer\\s+)[^\\s,}\"]+");
     private static final Pattern QUOTED_CREDENTIAL = Pattern.compile(
-            "(?i)([\"'](?:api[_-]?key|apiKey|authorization|token|password)[\"']\\s*[:=]\\s*[\"'])(.*?)([\"'])");
+            "(?i)([\"'](?:(?:x-)?api[_-]?key|apiKey|authorization|token|password|secret)[\"']\\s*[:=]\\s*[\"'])(.*?)([\"'])");
     private static final Pattern BARE_CREDENTIAL = Pattern.compile(
-            "(?i)((?:api[_-]?key|apiKey|authorization|token|password)\\s*[:=]\\s*)[^\\s,}]+");
+            "(?i)((?:(?:x-)?api[_-]?key|apiKey|authorization|token|password|secret)\\s*[:=]\\s*)[^\\s,&}\"]+");
 
     private SecretRedactor() {}
 
