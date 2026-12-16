@@ -25,6 +25,15 @@ public final class ChatLoop {
     private com.xhlcli.memory.ConversationHistoryCompactor compactor;
     private com.xhlcli.tool.local.search.GrepCodeTool grepCodeTool;
     private java.nio.file.Path projectDirectory;
+    private com.xhlcli.reflexion.AsyncReflexionEngine reflexionEngine;
+    public void setReflexionEngine(com.xhlcli.reflexion.AsyncReflexionEngine engine) { reflexionEngine = engine; }
+    private void handleReflexion(String input) {
+        try {
+            renderer.printMessage(com.xhlcli.reflexion.ReflexionCommands.execute(reflexionEngine,
+                    input.strip().replaceFirst("^\\S+", "").strip(),
+                    agent instanceof ReactAgent react ? react.lastTrajectory() : null, true));
+        } catch (RuntimeException unavailable) { renderer.printMessage("反思管理操作失败，请检查存储路径和权限。"); }
+    }
     private com.xhlcli.trace.TraceStore traceStore;
     private com.xhlcli.trace.TraceRecorder traceRecorder = com.xhlcli.trace.TraceRecorder.NO_OP;
     public void setTraceStore(com.xhlcli.trace.TraceStore store) {
@@ -1132,6 +1141,7 @@ public final class ChatLoop {
                 case PROMPT -> handlePrompt(input);
                 case SNAPSHOT -> handleSnapshot(input);
                 case RESTORE -> handleRestore(input);
+                case REFLEXION -> handleReflexion(input);
                 case TRACE -> handleTrace(input);
                 case TASK -> handleTask(input);
                 case UNKNOWN -> handleSkillInvocation(input);

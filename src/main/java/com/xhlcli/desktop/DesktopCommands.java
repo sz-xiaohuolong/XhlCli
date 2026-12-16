@@ -17,6 +17,7 @@ final class DesktopCommands {
     record Entry(String command,String description,String usage,boolean requiresModel) {}
     record Parsed(String name,String arguments) {}
     private static final List<Entry> ENTRIES=List.of(
+        new Entry("/reflexion", "查看和管理项目反思教训", "/reflexion [list [N]|status|show <id>|delete <id>|clear|wait]", false),
         new Entry("/trace", "查看最近一次执行轨迹", "/trace [list|show|step|export]", false),
         new Entry("/help","查看桌面命令","/help",false),
         new Entry("/plan","生成计划，确认后执行","/plan <任务目标>",true),
@@ -35,6 +36,8 @@ final class DesktopCommands {
     }
     static List<Entry> catalog(DesktopWorkspace resources) {
         var result=new ArrayList<>(ENTRIES);
+        for(String sub:List.of("list","status","show","delete","clear","wait"))
+            result.add(new Entry("/reflexion "+sub,"项目反思教训 · "+sub,"/reflexion "+sub,false));
         for(String sub:List.of("list","status","tools","resources","read","start","stop","restart","logs","reload"))
             result.add(new Entry("/mcp "+sub,"MCP · "+switch(sub){case "list"->"列出服务";case "status"->"服务详情";case "tools"->"可用工具";case "resources"->"可用资源";case "read"->"读取资源";case "start"->"启动服务";case "stop"->"停止服务";case "restart"->"重启服务";case "logs"->"服务日志";default->"重新加载配置";},"/mcp "+sub,false));
         for(String sub:List.of("list","show","enable","disable","reload","run"))result.add(new Entry("/skill "+sub,"技能 · "+switch(sub){case "list"->"列出技能";case "show"->"查看正文";case "enable"->"启用技能";case "disable"->"禁用技能";case "run"->"运行技能";default->"重新加载";},"/skill "+sub,sub.equals("run")));
@@ -63,6 +66,10 @@ final class DesktopCommands {
         String arg=command.arguments();String[] parts=arg.split("\\s+",2);String sub=parts[0].toLowerCase(Locale.ROOT),rest=parts.length>1?parts[1]:"";
         var memory=new MemoryManager(home.resolve(".xhlcli/memory"),workspace.resolve(".xhlcli/memory"));
         return switch(command.name()) {
+            case "/reflexion" -> {
+                if (arg.equalsIgnoreCase("wait")) yield resources.awaitReflexion(Duration.ofSeconds(30)) ? "反思队列已排空。" : "等待超时，后台仍有反思任务。";
+                yield com.xhlcli.reflexion.ReflexionCommands.execute(resources.reflexion(), arg, null, false);
+            }
             case "/trace" -> {
                 if (traces != null) yield com.xhlcli.trace.TraceCommands.execute(traces, workspace, arg);
                 try (var temporary = new com.xhlcli.trace.TraceStore(home.resolve(".xhlcli/traces"), text -> config.redact(text, workspace))) {

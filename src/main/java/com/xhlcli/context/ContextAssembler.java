@@ -1,6 +1,7 @@
 package com.xhlcli.context;
 
 import com.xhlcli.memory.MemoryEntry;
+import com.xhlcli.reflexion.EpisodicRecallResult;
 import com.xhlcli.model.ChatMessage;
 import com.xhlcli.model.ToolDefinition;
 import com.xhlcli.memory.MemoryRecallResult;
@@ -61,6 +62,32 @@ public class ContextAssembler {
             throw new IllegalStateException("记忆注入后的请求超过校准预算");
         }
         return assembled;
+    }
+
+    public record ReflexionContext(List<ChatMessage> messages, EpisodicRecallResult recall) {
+        public ReflexionContext { messages = List.copyOf(messages); }
+    }
+
+    /** 教训只能占用校准后剩余硬预算；空间不足时跳过，不改变原历史。 */
+    public ReflexionContext withCalibratedReflexion(List<ChatMessage> history, List<ToolDefinition> tools,
+                                                   EpisodicRecallResult recall) {
+        double factor = budget.calibrationFactor();
+        int rawLimit = (int) Math.floor(budget.effectiveInputLimit() / factor);
+        if (Math.ceil(rawLimit * factor) > budget.effectiveInputLimit()) rawLimit--;
+        int available = Math.max(0, Math.min(budget.remainingInputTokens(history, tools),
+                rawLimit - budget.estimateRequestInputTokens(history, tools)));
+        var fitted = recall.fitBudget(available);
+        var messages = new ArrayList<>(history);
+        if (!fitted.selected().isEmpty()) {
+            int index = 0;
+            while (index < messages.size() && messages.get(index).role() == ChatMessage.Role.SYSTEM) index++;
+            messages.add(index, ChatMessage.user(fitted.render()));
+            if (budget.remainingHardBudget(messages, tools) < 0) {
+                messages.remove(index);
+                fitted = recall.fitBudget(0);
+            }
+        }
+        return new ReflexionContext(messages, fitted);
     }
 
     /**

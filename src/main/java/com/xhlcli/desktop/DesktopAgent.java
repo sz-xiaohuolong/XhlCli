@@ -35,6 +35,7 @@ final class DesktopAgent implements AutoCloseable {
     private final ToolExecutor executor;
     private final PlanExecuteAgent.PlanReviewHandler planReview;
     private final MemoryManager memory;
+    private com.xhlcli.reflexion.AsyncReflexionEngine reflexionEngine;
     private final Path workspace;
     private final BiConsumer<String,Object> detail;
     private com.xhlcli.trace.TraceRecorder traceRecorder = com.xhlcli.trace.TraceRecorder.NO_OP;
@@ -81,6 +82,10 @@ final class DesktopAgent implements AutoCloseable {
         memory=new MemoryManager(home.resolve(".xhlcli/memory"),workspace.resolve(".xhlcli/memory"));
         var environment=config.environment(workspace);
         agent.setMemoryRecall(memory,MemoryRecallSettings.fromEnvironment(environment));
+        reflexionEngine = new com.xhlcli.reflexion.AsyncReflexionEngine(workspace,
+                com.xhlcli.reflexion.ReflexionSettings.fromEnvironment(environment), agent::getClient);
+        resources.setReflexion(reflexionEngine);
+        agent.setReflexionEngine(reflexionEngine);
         agent.setContextOptimizer(ContextOptimizer.fromEnvironment(environment,mapper));
         agent.setConcurrencyLimits(limits.agentSettings().maxConcurrency(),limits.agentSettings().toolTimeout());
         } catch(Exception failure) { close(); throw failure; }
@@ -130,6 +135,6 @@ final class DesktopAgent implements AutoCloseable {
         return result;
     }
     @Override public void close() {
-        try {scheduler.close();}finally {client.close();}
+        try {if(reflexionEngine!=null){reflexionEngine.close();resources.releaseReflexion(reflexionEngine);}}finally {try {scheduler.close();}finally {client.close();}}
     }
 }

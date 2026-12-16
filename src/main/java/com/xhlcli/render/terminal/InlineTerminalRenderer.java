@@ -96,6 +96,7 @@ public final class InlineTerminalRenderer implements TerminalRenderer {
 
     @Override
     public synchronized void printHelp() {
+        println("  /reflexion [list [N]|status|show <id>|delete <id>|clear|wait|run] 管理项目反思教训");
         println("  /trace [list|show|step|export|clean] 查看、导出或清理执行轨迹");
         println("\u001B[1m常用命令列表:\u001B[0m");
         println("  \u001B[33m/help\u001B[0m                  显示本帮助菜单");

@@ -243,7 +243,9 @@ public final class ChatBootstrap implements ChatRunner {
             );
             TerminalInputHighlighter highlighter = new TerminalInputHighlighter();
 
-            try (var traceStore = new com.xhlcli.trace.TraceStore(com.xhlcli.trace.TraceStore.defaultDir(), text -> SecretRedactor.redact(text, config.apiKey()));
+            try (var reflexionEngine = new com.xhlcli.reflexion.AsyncReflexionEngine(projectDirectory,
+                         com.xhlcli.reflexion.ReflexionSettings.fromEnvironment(mergedEnv), agent::getClient);
+                 var traceStore = new com.xhlcli.trace.TraceStore(com.xhlcli.trace.TraceStore.defaultDir(), text -> SecretRedactor.redact(text, config.apiKey()));
                  JLineTerminalSession terminal = new JLineTerminalSession(completer, highlighter, safeHistory)) {
                 TerminalEnvironment termEnv = TerminalEnvironment.detect(args, mergedEnv, terminal.terminal());
                 boolean isInteractive = termEnv.isInteractive() && termEnv.isAnsiSupported();
@@ -255,6 +257,8 @@ public final class ChatBootstrap implements ChatRunner {
                 hitlHandler.setOutputConsumer(renderer::printMessage);
 
                 ChatLoop loop = new ChatLoop(terminal, new ChatCommandParser(), agent, renderer, config, hitlHandler);
+                agent.setReflexionEngine(reflexionEngine);
+                loop.setReflexionEngine(reflexionEngine);
                 loop.setTraceStore(traceStore);
                 loop.setSafeHistory(safeHistory);
                 loop.setMemoryManager(memoryManager);

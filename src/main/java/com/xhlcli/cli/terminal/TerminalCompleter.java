@@ -25,7 +25,7 @@ public final class TerminalCompleter implements Completer {
             "/help", "/config", "/clear", "/history", "/model", "/mcp", "/skill",
             "/plan", "/team", "/team-mode", "/search", "/search-text", "/index", "/prompt",
             "/browser", "/save", "/memory", "/context", "/compact",
-            "/snapshot", "/restore", "/task", "/trace", "/exit"
+            "/snapshot", "/restore", "/task", "/trace", "/reflexion", "/exit"
     );
 
     private static final Map<String, List<String>> SUBCOMMANDS = Map.ofEntries(
@@ -39,6 +39,7 @@ public final class TerminalCompleter implements Completer {
             Map.entry("/index", List.of("status", "clean")),
             Map.entry("/snapshot", List.of("list", "status", "clean")),
             Map.entry("/restore", List.of("1", "2", "3")),
+            Map.entry("/reflexion", List.of("list", "status", "show", "delete", "clear", "wait", "run")),
             Map.entry("/trace", List.of("list", "show", "step", "export", "clean", "--failed", "--mode", "--limit", "--raw", "--prompt", "--format", "--days")),
             Map.entry("/task", List.of("list", "add", "log", "cancel"))
     );

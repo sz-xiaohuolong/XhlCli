@@ -1,6 +1,7 @@
 package com.xhlcli.agent;
 
 import com.xhlcli.trace.*;
+import com.xhlcli.reflexion.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.xhlcli.llm.CancellationToken;
@@ -76,6 +77,19 @@ public final class ReactAgent implements AgentRunner {
     private final GateHook gateHook;
     private List<ChatMessage> committedHistory;
     private ContextAssembler contextAssembler;
+    private volatile AsyncReflexionEngine reflexionEngine;
+    private volatile EpisodicRecallResult lastReflexionRecall = EpisodicRecallResult.empty();
+    private volatile ReflexionTrajectory lastTrajectory;
+    private final List<ReflexionTrajectory.ToolAttempt> turnToolAttempts = new ArrayList<>();
+    private String turnGoal = "";
+    public synchronized void setReflexionEngine(AsyncReflexionEngine engine) {
+        reflexionEngine = engine;
+        if (engine != null && engine.isEnabled() && contextAssembler == null)
+            contextAssembler = new ContextAssembler(new TokenBudget(client.capabilities().maxContextWindow()));
+    }
+    public EpisodicRecallResult lastReflexionRecall() { return lastReflexionRecall; }
+    public ReflexionTrajectory lastTrajectory() { return lastTrajectory; }
+
     private ConversationHistoryCompactor compactor;
     private Supplier<List<MemoryEntry>> memorySupplier;
     private MemoryManager recallMemory;
@@ -287,6 +301,9 @@ public final class ReactAgent implements AgentRunner {
     }
 
     private RunResult runInternal(String input, ChatMessage prepared, RunEventSink events, CancellationToken userCancellation) {
+        turnToolAttempts.clear();
+        turnGoal = TraceStore.redactStructured(input, eventSanitizer::apply);
+        lastReflexionRecall = EpisodicRecallResult.empty();
         RunIdResolution resolution = resolveRunId();
         lastRunId = resolution.runId();
         try (var trace = TraceExecution.start(traceRecorder, lastRunId, "REACT", client.modelName(), projectDirectory, input)) {
@@ -341,6 +358,8 @@ public final class ReactAgent implements AgentRunner {
             ToolObservationFolder folder = observationFolder();
             TokenBudget budget = contextAssembler == null ? null : contextAssembler.getBudget();
             MemoryRecallResult turnRecall = null;
+            EpisodicRecallResult turnReflexionRecall = null;
+            boolean reflexionInjectionRecorded = false;
             int overflowedTools = 0;
             int reportedOverflow = 0;
             RepetitionGuard repetitionGuard = new RepetitionGuard(mapper);
@@ -415,6 +434,25 @@ public final class ReactAgent implements AgentRunner {
                             lastMemoryRecall = assembled.recall();
                             toSend = assembled.messages();
                         }
+                        if (reflexionEngine != null && reflexionEngine.isEnabled()) {
+                            try {
+                                if (turnReflexionRecall == null) {
+                                    var recent = committedHistory.stream().filter(m -> m.role() == ChatMessage.Role.USER)
+                                            .map(ChatMessage::content).toList();
+                                    turnReflexionRecall = reflexionEngine.recallForTask(input, recent,
+                                            budget.remainingHardBudget(toSend, requestTools));
+                                }
+                                var assembled = contextAssembler.withCalibratedReflexion(toSend, requestTools, turnReflexionRecall);
+                                lastReflexionRecall = assembled.recall(); toSend = assembled.messages();
+                                if (!reflexionInjectionRecorded && !lastReflexionRecall.selected().isEmpty()) {
+                                    reflexionEngine.recordInjection(lastReflexionRecall);
+                                    reflexionInjectionRecorded = true;
+                                }
+                            } catch (RuntimeException unavailable) {
+                                lastReflexionRecall = EpisodicRecallResult.empty();
+                                java.util.logging.Logger.getLogger(ReactAgent.class.getName()).warning("反思教训注入失败，继续执行");
+                            }
+                        }
                         rawInputTokens = budget.estimateRequestInputTokens(toSend, requestTools);
                         RunResult stoppedBeforeSend = finishIfStopped(lifecycle, sequencer, runId, gate, iterations, usage);
                         if (stoppedBeforeSend != null) return stoppedBeforeSend;
@@ -430,6 +468,8 @@ public final class ReactAgent implements AgentRunner {
                                 data.put("calibrationFactor", budget.calibrationFactor());
                             }
                             data.put("recalledMemoryCount", lastMemoryRecall == null ? (activeMemories == null ? 0 : activeMemories.size()) : lastMemoryRecall.selected().size());
+                            data.set("reflexionEpisodeIds", mapper.valueToTree(lastReflexionRecall.selected().stream().map(m -> m.episode().id()).toList()));
+                            data.put("reflexionTokens", lastReflexionRecall.estimatedTokens());
                             data.put("compactionStatus", lastCompactionReport == null ? "NOT_NEEDED" : lastCompactionReport.status().name());
                             data.put("compactionDetail", lastCompactionReport == null ? "" : lastCompactionReport.detail());
                             return data;
@@ -547,8 +587,20 @@ public final class ReactAgent implements AgentRunner {
                                 operationCancellation
                         );
 
-                        for (int index = 0; index < batchResults.size(); index++)
-                            TraceExecution.recordToolOutcome(batch.calls().get(index).call(), batchResults.get(index));
+                        for (int index = 0; index < batchResults.size(); index++) {
+                            var call = batch.calls().get(index).call();
+                            var toolResult = batchResults.get(index);
+                            TraceExecution.recordToolOutcome(call, toolResult);
+                            var safeCall = new ToolCall(call.id(), call.name(), eventSanitizer.apply(call.argumentsJson()));
+                            var safeResult = toolResult == null ? null : new ToolResult(toolResult.callId(), toolResult.toolName(),
+                                    toolResult.status(), eventSanitizer.apply(toolResult.summary()), toolResult.data(), toolResult.elapsedMillis(),
+                                    toolResult.truncated(), toolResult.originalChars(), "");
+                            var attempt = ReflexionTrajectory.ToolAttempt.from(safeCall, safeResult);
+                            turnToolAttempts.add(new ReflexionTrajectory.ToolAttempt(attempt.toolName(),
+                                    eventSanitizer.apply(attempt.argumentsSummary()), attempt.success(), attempt.deniedByHitl(),
+                                    attempt.errorCode(), attempt.exitCode(), eventSanitizer.apply(attempt.resultSummary())));
+                            if (turnToolAttempts.size() > 20) turnToolAttempts.removeFirst();
+                        }
                         RunResult stoppedAfterBatch = finishIfStopped(
                                 lifecycle, sequencer, runId, gate, iterations, usage);
                         if (stoppedAfterBatch != null) {
@@ -806,6 +858,7 @@ public final class ReactAgent implements AgentRunner {
     public synchronized void clearHistory() {
         committedHistory = List.of(systemMessage);
         lastMemoryRecall = null;
+        lastReflexionRecall = EpisodicRecallResult.empty();
         lastContextOptimization = null;
         lastCompactionReport = null;
         pinnedGoal = "";
@@ -928,6 +981,13 @@ public final class ReactAgent implements AgentRunner {
                 case LIMIT_REACHED -> sequencer.emitTerminal(new RunEvent.RunLimitReached(metadata, reason));
                 default -> throw new IllegalArgumentException("Terminal status is required");
             }
+        }
+        try {
+            lastTrajectory = new ReflexionTrajectory(runId, projectDirectory.toAbsolutePath().normalize().toString(),
+                    turnGoal, status, reason, iterations, turnToolAttempts, eventSanitizer.apply(finalAnswer), clock.instant());
+            if (reflexionEngine != null) reflexionEngine.submitAsync(lastTrajectory);
+        } catch (RuntimeException unavailable) {
+            java.util.logging.Logger.getLogger(ReactAgent.class.getName()).warning("轨迹提交反思失败，继续返回执行结果");
         }
         return new RunResult(runId, status, finalAnswer, reason, iterations, usage);
     }

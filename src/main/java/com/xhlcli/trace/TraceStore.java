@@ -313,7 +313,7 @@ public final class TraceStore implements AutoCloseable {
         List<TraceStepDetail.ObservationView> observations = new ArrayList<>();
         for (var span : step.get().spans()) {
             TracePayload p = payloads.get(span.spanId()); if (p == null) continue;
-            if (span.kind().equals("CONTEXT")) context = new TraceStepDetail.ContextView(p.messageCount(), p.estimatedTokens(), p.usageRatio(), p.calibrationFactor(), p.recalledMemoryCount(), p.compactionStatus(), p.compactionDetail(), list(p.messageDigests()));
+            if (span.kind().equals("CONTEXT")) context = new TraceStepDetail.ContextView(p.messageCount(), p.estimatedTokens(), p.usageRatio(), p.calibrationFactor(), p.recalledMemoryCount(), p.compactionStatus(), p.compactionDetail(), list(p.messageDigests()), list(p.reflexionEpisodeIds()), p.reflexionTokens());
             if (span.kind().equals("LLM")) decision = new TraceStepDetail.DecisionView(p.hasReasoning(), p.reasoningContent(), p.assistantText(), list(p.toolCalls()));
             if (span.kind().equals("TOOL")) observations.add(new TraceStepDetail.ObservationView(span.spanId(), p.toolCallId(), p.toolName(), span.status(), span.durationMs(), p.approver(), p.policyReason(), p.argumentsJson(), p.outputSummary(), includeRaw ? p.rawOutput() : null, p.truncated(), p.originalChars()));
         }

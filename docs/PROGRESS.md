@@ -1,8 +1,12 @@
 # XhlCLI 项目全局进度 (Progress)
 
-> **首屏摘要**：已完成「Agent 四维自动化评估流水线」（范围内 `VERIFIED`），并补齐架构/安全/桌面/文档自动护栏（`RepoArchitectureLintTest`、`desktop/test/repo-hygiene.test.cjs` 与 `SecretRedactor` 脱敏加固）；当前 `main` 全量验证通过 Java 859 项（1 项既有 `HeadroomLiveTest` 跳过）、桌面 36 项。唯一桌面应用已原地更新；本次不发布版本。
+> **首屏摘要**：已完成 **Phase 20：基于 Reflexion 的跨任务异步反思与情景记忆避坑闭环**（离线与真实双进程 Fat JAR 闭环 `VERIFIED`）；Java 全量 895 项（1 项既有 `HeadroomLiveTest` 跳过）、桌面 36 项及 `.agents/skills/verify-xhlcli/` 端到端验收全通过。唯一桌面应用已原地更新；本次不发布版本。
 
-## 当前任务：Agent 四维自动化评估流水线（2026-12-10）
+## 当前任务：Phase 20 Reflexion 跨任务异步反思与情景记忆（2026-12-16）
+
+已完成 TASK-20-01 至 TASK-20-05 实现（Codex `gpt-6.1-sol high` 实现 + 主助手 Code Review 修复 6 项问题并补齐回归）、全量测试与真实双进程 Fat JAR 端到端闭环验收，并建立项目验证技能 `.agents/skills/verify-xhlcli/`。需求：[PRD](prd/phase-20-verification-repair.md)（`FROZEN`）；设计：[Spec](specs/2026-12-16-phase-20-verification-repair-design.md)（`APPROVED`）；计划：[Plan](plans/2026-12-16-phase-20-verification-repair.md)；验收证据：[验收报告](engineering/phase-20-verification-repair-verification.md)。真实付费模型反思质量与真机 Electron 图形窗口点击未覆盖。
+
+## 前次任务：Agent 四维自动化评估流水线（2026-12-10）
 
 范围：[需求](prd/agent-evaluation-pipeline.md)；方案：[设计](specs/2026-12-10-agent-evaluation-pipeline-design.md)；任务：[计划](plans/2026-12-10-agent-evaluation-pipeline.md)；实际证据：[验收](engineering/agent-evaluation-pipeline-verification.md)。已交付四维报告、独立评审与校准、证据留存、预算停止和基线对比；保留旧命令。真实 `deepseek-flash` 首轮六次记录完整保留，发现读取工具不暴露末尾 LF 后修正恢复题，升级 `engineering-8.v2`，受影响场景真实补测 2/2。真实 Team 新流水线和模型评分的人工作业准确率未覆盖，不合并不同题集版本的成功率。打包回执与远程引用核对见本次验收指向的 `.evidence/agent-evaluation-pipeline/`。
 
@@ -154,6 +158,7 @@ task：功能开发、独立审查与真实 JAR 离线验收完成；`./mvnw ver
 | **混合分层上下文压缩** | Token EMA 校准、零 LLM 语义折叠归档与分批滚动摘要回滚 | `VERIFIED`（PR #1 合入 `main`） | [需求](prd/hybrid-context-compaction.md) → [验收](engineering/hybrid-context-compaction-verification.md) |
 | **Agent 执行轨迹与 `/trace`** | 双轨轨迹存储、CLI `/trace` 四级钻取与桌面端轨迹检查面板 | `VERIFIED`（离线回归，已同步远程） | [需求](prd/agent-trace-observability.md) → [验收](engineering/agent-trace-observability-verification.md) |
 | **Agent 四维自动化评估流水线** | 8 题四维客观/效率/安全/决策矩阵、独立评审校准与证据留存 | `VERIFIED`（离线与单 Agent 抽测，已同步远程） | [需求](prd/agent-evaluation-pipeline.md) → [验收](engineering/agent-evaluation-pipeline-verification.md) |
+| **Phase 20** Reflexion 跨任务异步反思 | Actor/Evaluator/Self-Reflection 异步闭环、项目级情景记忆缓冲区与 `/reflexion` 管理 | `VERIFIED`（全量单测 + 真实双进程 Fat JAR，已同步远程） | [需求](prd/phase-20-verification-repair.md) → [验收](engineering/phase-20-verification-repair-verification.md) |
 | **v1.1**（目标 `v1.1.0`） | R01～R07 修复、能力声明校准 | `SPECIFIED`；设计 `PROPOSED`，计划 `DRAFT` | [需求](prd/v1.1-trusted-task-lifecycle.md) → [设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md) → [计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md) → [待执行验收](engineering/v1.1-trusted-task-lifecycle-verification.md) |
 
 ---

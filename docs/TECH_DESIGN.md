@@ -3,7 +3,7 @@
 > 文档状态：已确认，可用于分期实现
 > 设计版本：v1.0
 > Java 基线：21
-> 更新日期：2026-12-10（持续同步桌面端、Headroom、混合上下文压缩、`/trace` 可观测性与四维评估流水线）
+> 更新日期：2026-12-16（持续同步桌面端、Headroom、混合上下文压缩、`/trace` 可观测性、四维评估流水线与 Phase 20 Reflexion）
 > 产品需求：[`PRD.md`](PRD.md)
 
 > 实现状态（2026-12-10）：已完成 Phase 00~19、长期记忆召回、后台只读任务可靠性、Electron/React 桌面端（含定时任务、Plan/Diff 批注与轨迹检查面板）、Headroom 工具正文压缩、混合分层上下文压缩、Agent 执行轨迹与 `/trace` 可观测性、以及 Agent 四维自动化评估流水线；各阶段细节与验收边界见下文增量章节及 [`PROGRESS.md`](PROGRESS.md)。v1.1 完整目标方案单独维护。
@@ -102,6 +102,16 @@ Markdown 首屏由 `FourDimensionMatrix` 将同一批结果排成四维总览和
 `EvalBudget` 在 LLM 流式调用之间检查调用数、已回报 Token 和时间预算，被预算拒绝的尝试不计为已发出调用。客户端内部传输重试另行计数；前次请求没有完整用量时，整轮 Token 保持未知。模型评审另有调用与用量上限，但共享整批时间限制。报告保存实际代码产物与提示词指纹；基线仅在题集、评分规则、模型、推理配置、执行组、重复次数及预算口径一致、且批次完整时生成差值。
 
 操作、真实测评结果和验证边界见[四维流水线验收](engineering/agent-evaluation-pipeline-verification.md)。
+
+## 2.1.4 单 Agent 异步反思与情景记忆（Phase 20，2026-12-16）
+
+`com.xhlcli.reflexion` 已实现确定性评估、无工具流式反思与低置信度降级、项目级 JSONL 情景记忆和中英文 IDF 召回。单线程守护队列容量为 32，满时丢弃最旧待执行任务并计数；关闭时至多等待两秒，再取消请求。反思请求本身带超时和取消保护，不等待不响应中断的模型线程。
+
+`ReactAgent` 捕获最近 20 次工具尝试，从结构化数据或旧版命令摘要读取退出码，并识别真实审批拒绝格式。每轮只检索一次教训，随后每次模型请求都按 `ContextAssembler` 校准后的剩余硬预算重新裁剪，以 `USER` 参考块置于系统消息之后；不写入已提交历史。`CONTEXT` 轨迹持久化并查询 `reflexionEpisodeIds` 与 `reflexionTokens`，老轨迹缺少字段时按空列表和零读取。
+
+项目缓冲区使用独立锁文件、进程内锁、跨进程文件锁、同目录临时文件、POSIX `0600` 和原子替换；读写均拒绝符号链接。轨迹与教训字段复用 `SecretRedactor`、`TraceStore.redactStructured` 并补充私钥与裸密钥脱敏。配置默认开启，支持 `XHLCLI_REFLEXION_ENABLED` 等环境变量及存储目录覆盖。CLI/桌面复用管理操作，桌面继续沿用现有服务本地命令分发路径；同工作区并发会话分别登记引擎，避免关闭另一个会话的任务。
+
+范围、全量测试与真实双进程 Fat JAR 端到端验收证据见[验收记录](engineering/phase-20-verification-repair-verification.md)。真实付费模型反思质量与真机 Electron 图形界面点击尚未覆盖。
 
 ## 2.2 历史已交付技术基线 (Phase 17, v0.15.1)
 

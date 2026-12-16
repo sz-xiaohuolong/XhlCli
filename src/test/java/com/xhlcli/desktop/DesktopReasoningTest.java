@@ -44,7 +44,7 @@ class DesktopReasoningTest {
     }
     @Test void 强度进入真实请求且工具续轮保留推理上下文() throws Exception {
         try(var server=new MockWebServer()){
-            server.start();server.enqueue(reply("{\"reasoning_content\":\"测试推理标记\",\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"echo\",\"arguments\":\"{\\\"text\\\":\\\"hello\\\"}\"}}]}"));
+            server.start();server.enqueue(reply("{\"reasoning_content\":\"测试推理标记\",\"tool_calls\":[{\"index\":0,\"id\":\"call-1\",\"type\":\"function\",\"function\":{\"name\":\"echo_text\",\"arguments\":\"{\\\"text\\\":\\\"hello\\\"}\"}}]}"));
             server.enqueue(reply("{\"content\":\"完成\"}"));server.enqueue(reply("{\"content\":\"关闭思考\"}"));
             var q=new LinkedBlockingQueue<ObjectNode>();
             try(var s=new DesktopService(temp.resolve("home"),env(server.url("/").toString()),q::add)){

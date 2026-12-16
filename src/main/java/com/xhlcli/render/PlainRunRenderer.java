@@ -71,6 +71,7 @@ public final class PlainRunRenderer implements TerminalRenderer {
 
     @Override
     public synchronized void printHelp() {
+        out.println("  /reflexion [list [N]|status|show <id>|delete <id>|clear|wait|run] 管理项目反思教训");
         out.println("  /trace [list|show|step|export|clean] 查看、导出或清理执行轨迹");
         out.println("Commands:");
         out.println("  /help     Show this help");
