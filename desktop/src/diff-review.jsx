@@ -1,5 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import './diff-review.css';
+import {Stats} from './change-dock.jsx';
+import {diffStats} from './turn-display.mjs';
 import {Check,ExternalLink,Files,FileText,LoaderCircle,MessageSquarePlus,Pencil,Send,Trash2,Undo2,X} from 'lucide-react';
 import {buildDiffSelectionAnchor,clearDraft,diffDraftKey,formatDiffFeedback,formatDiffLineLabel,loadDiffWidth,loadDraft,parseUnifiedDiff,resolveDiffCommentRowIndex,saveDiffWidth,saveDraft} from './annotations.mjs';
 
@@ -78,10 +80,20 @@ export function DiffReviewPanel({
   },[]);
 
   const files=Array.isArray(diff?.files)?diff.files:[];
-  const parsedFiles=useMemo(()=>files.map(file=>({
-    ...file,
-    lines:parseUnifiedDiff(file.diff)
-  })),[files]);
+  const parsedFiles=useMemo(()=>files.map(file=>{
+    const lines=parseUnifiedDiff(file.diff);
+    return {...file,lines,stats:diffStats([{...file,lines}])};
+  }),[files]);
+
+  const scrollRef=useRef(null);
+  useEffect(()=>{
+    if(!diff.focus)return;
+    const section=[...scrollRef.current.querySelectorAll('.diff-file')].find(el=>el.dataset.path===diff.focus.path);
+    if(!section)return;
+    section.open=true;
+    section.scrollIntoView({block:'nearest'});
+    section.querySelector('summary').focus({preventScroll:true});
+  },[diff.focus]);
 
   const activeFileLines=useMemo(()=>{
     if(!selection)return null;
@@ -194,7 +206,7 @@ export function DiffReviewPanel({
   const handleInsert=()=>{
     if(!hasFeedback||diffLoading)return;
     onInsertFeedback(compiledFeedback);
-    const isOverlay=widthMode==='full'||(typeof window!=='undefined'&&window.innerWidth<=1150);
+    const isOverlay=widthMode==='full'||(typeof window!=='undefined'&&window.innerWidth<=1000);
     if(isOverlay&&onClose)onClose();
   };
 
@@ -235,7 +247,7 @@ export function DiffReviewPanel({
     </header>
 
     <div className="diff-toolbar">
-      <span>{files.length} 个文件</span>
+      <span>{diffLoading?'正在读取…':`${files.length} 个文件`}</span>
       <button type="button" disabled={undone||diffLoading||directoryBusy||!files.length} onClick={onUndo}>
         <Undo2 size={14}/>
         <span>{undone?'已撤销':'撤销本轮'}</span>
@@ -246,7 +258,7 @@ export function DiffReviewPanel({
       本轮改动已撤销，仅保留差异查看记录；如需让助手修改，请汇总填入输入框确认后再发送。
     </div>}
 
-    <div className="diff-scroll">
+    <div className="diff-scroll" ref={scrollRef}>
       {diffLoading?<p className="muted">正在读取差异…</p>:!files.length?<div className="diff-empty">
         <Check size={24}/>
         <p>本轮没有文件变化</p>
@@ -264,12 +276,12 @@ export function DiffReviewPanel({
         }
         const selectedRange=selection?.filePath===file.path&&selectionAnchor?selectionAnchor.selectedRowRange:null;
 
-        return <details className="diff-file" key={file.path} open>
+        return <details className={'diff-file'+(diff.focus?.path===file.path?' focused':'')} data-path={file.path} key={file.path} open>
           <summary>
             <FileText size={14}/>
             <span className="diff-file-path">{file.path}</span>
             {fileComments.length>0&&<span className="diff-file-count">{fileComments.length}</span>}
-            <small>{file.type}</small>
+            <Stats value={file.stats}/><small>{file.type}</small>
           </summary>
           <div className="diff-file-actions">
             <button type="button" className="open-file" onClick={()=>onOpenFile(file.path)}>
@@ -376,20 +388,20 @@ export function DiffReviewPanel({
         className="diff-general-note"
         aria-label="代码变更总体说明"
         placeholder="可选：补充整体说明或跨文件修复要求…"
-        rows={2}
+        rows={1}
         value={generalNote}
         onChange={event=>setGeneralNote(event.target.value)}/>
       {directoryBusy&&hasFeedback&&<p className="diff-busy-hint">当前项目有任务运行中，可先「汇总填入输入框」暂存。</p>}
       <div className="diff-footer-actions">
         <button
           type="button"
-          className="primary"
           disabled={!hasFeedback||diffLoading}
           onClick={handleInsert}>
           汇总填入输入框
         </button>
         <button
           type="button"
+          className="primary"
           disabled={!hasFeedback||diffLoading||directoryBusy||undone||sendingDirect}
           onClick={handleSendDirect}>
           {sendingDirect?<LoaderCircle size={14} className="spin"/>:<Send size={14}/>}

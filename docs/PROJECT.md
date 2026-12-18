@@ -36,7 +36,7 @@
 | **桌面 MVP 适配** | [需求](prd/desktop-codex-ui.md) · [设计](specs/2026-11-06-desktop-mvp.md) · [计划](plans/2026-11-06-desktop-mvp.md) · [验收](engineering/desktop-mvp-verification.md) | Electron/React 适配既有 Java 核心；当前交付与限制以验收记录为准 |
 | **桌面定时任务** | [需求](prd/desktop-codex-ui.md#定时任务增量2026-11-06) · [计划](plans/2026-11-06-desktop-schedules.md) · [验收](engineering/desktop-schedules-verification.md) | 每日计划、task 复用、桌面列表与结果 |
 | **桌面 Plan 与 Diff 批注** | [需求](prd/desktop-plan-diff-annotations.md) · [设计](specs/2026-11-17-desktop-plan-diff-annotations-design.md) · [计划](plans/2026-11-17-desktop-plan-diff-annotations.md) · [验收](engineering/desktop-plan-diff-annotations-verification.md) | Plan 划词批注/红线、双栏精审、备注执行与 Diff 行内评论回发 |
-| **桌面产品与视觉约定** | [PRODUCT.md](../PRODUCT.md) · [DESIGN.md](../DESIGN.md) · [桌面启动说明](../desktop/README.md) | impeccable 所需产品与界面上下文；实现运行入口 |
+| **桌面产品与视觉约定** | [PRODUCT.md](../PRODUCT.md) · [DESIGN.md](../DESIGN.md) · [桌面启动说明](../desktop/README.md) | 当前暖色 V4 视觉基准、产品边界与本机运行入口 |
 | **桌面原始调研** | [研究记录](engineering/2026-11-06-codex-desktop-research.md) | 保留实施前的源码与官方资料事实 |
 | **2026-10-16 源码审查与竞品证据** | [专项报告](engineering/xhlcli-claude-qoder-review-2026-10-16.md) | 当前代码缺陷、Claude Code / Qoder 指定发行物分析、验证记录与候选路线；报告中的第一批已纳入 v1.1，其余仍为候选 |
 | **参考源码迁移约定** | [源码采用映射](engineering/source-adoption-map.md) | 涉及授权参考源码时读取其边界、来源与署名规则 |

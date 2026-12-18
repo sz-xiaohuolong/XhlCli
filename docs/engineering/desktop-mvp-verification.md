@@ -269,3 +269,15 @@ npm start
 成品补查：更新后的 `release/bundled/mac-arm64/XhlCLI.app` 在相同隔离 home 重启，agent-desktop 的无障碍读取返回 `window_without_accessibility_element`，一次重读仍失败。随后通过 Playwright 连接该成品的本地调试接口验证：完成态标题、表格和代码块恢复，重启请求数仍为 4；再发送一条计划，页面刷新后仍等待确认且请求数保持 5，点击取消后无新请求，文件修改时间未变。此部分是实际成品的 Web 界面验证，不计为原生无障碍操作成功。结果记录为 `/tmp/xhl-plan-review-20261106/packaged-results.json`。
 
 本机应用与 `desktop/release/XhlCLI-0.1.0-mac-arm64.zip` 已统一更新；分发脚本的内置 Java 校验和签名检查通过。没有复制到 `/Applications`，没有开启自动更新。未新增真实 Provider 验收，也未宣称完整模型质量验证。
+
+## 暖色 V4 桌面显示层（2026-12-19）
+
+对照[视觉基准](../../DESIGN.md)与[AC-V4-01～03](../prd/desktop-codex-ui.md)。本机确认稿 `index.html` SHA-256 为 `4b55e2ee14f1970c89902bdeab142466f7d2cef2f11e954dd84844e72862512e`。本次证据统一放在 Git 忽略的 `.evidence/verify-xhlcli/v4/`，其中 `approved.html` 为原型留档，`main.png`、`annotated.png`、`model.png`、`landing.png`、`narrow-approval.png` 为正式渲染器截图。未将原型、演示数据或截图打进应用。
+
+- `cd desktop && npm test && npm run build`：42 项通过，构建通过。新增覆盖审批显示条件、工具合并边界、行内代码跳转、同名文件、差异统计和历史入口，见 `test-run.log`。
+- 在独立 Electron 配置目录加载正式构建，使用隔离的演示桥接核对 29 项界面行为和布局，见 `gui.cjs`、`fixture.cjs`、`gui.log`。打开聊天没有发起 `changes`，展开后请求一次；定位文件不重复请求，读取失败不显示空差异。拖动强度时无设置写入，释放后只发一次 `session.update`。允许和拒绝均核对了会话 ID、请求 ID 和布尔值。宽度覆盖 900、1000、1001、1199、1200、1360、1440px。不是人工逐像素认证。
+- 隔离真实链路：`bridge.cjs` 使用临时 HOME、`XHLCLI_DESKTOP_TEST_HOME` 和临时工作目录，启动实际 Electron 主进程、预加载脚本、React 和 Java `DesktopMain`。模型响应来自 127.0.0.1 的 4 次模拟请求。审批前文件不存在；允许后校验文件内容和快照差异；第二次拒绝后目标文件不存在。见 `bridge.log` 和 `real-*.png`。不使用用户工作目录和真实密钥。
+- 与原型的差异：保留原有任务快捷入口、完整工具与文件信息、总体意见、真实模型配置和原生确认。只在已读取差异后展示可验证的增删数和文件跳转；不使用示例数字、模型、结果或模拟写入。
+- 未验证真实收费模型、人工输入法组合、所有操作系统与硬件；没有生成对外分享包或发布版本。
+- `./mvnw -q test -Dtest=RepoArchitectureLintTest,DesktopServiceTest,DesktopPlanReviewTest,DesktopReasoningTest,DesktopChangesTest,ReflexionCliAndDesktopTest`：39 项通过，无失败、错误或跳过。仅运行相关回归，未重跑全量 Java 测试。
+- `./mvnw -q package -DskipTests` 与 `cd desktop && npm run package` 成功，原地更新 `desktop/release/bundled/mac-arm64/XhlCLI.app`。`codesign --verify --strict` 通过；包内 JAR、入口 HTML、JS 和 CSS 与构建产物逐字节一致；原有分享 ZIP 的 SHA-256 未变。见 `package.log`、`sign.log`、`scope.log`。实际链路测试使用源码启动的 Electron，并非对打包应用做人工遍历。

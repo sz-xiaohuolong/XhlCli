@@ -169,3 +169,22 @@ test('DiffReviewPanel 渲染双行号、草稿评论并在忙碌或已撤销时�
     delete global.localStorage;
   }
 });
+
+test('只为已读取的唯一差异生成行内跳转，不改写代码块、链接或普通回答',()=>{
+  const text='`src/a.ts`、`a.ts`、[文档 `src/a.ts`](https://example.org)\n\n```\nsrc/a.ts\n```';
+  const files=new Map([['src/a.ts','src/a.ts'],['a.ts',null]]);
+  const markup=props=>renderToStaticMarkup(React.createElement(RichText,{text,...props}));
+  assert.doesNotMatch(markup({}),/source-link/);
+  const html=markup({files,onFile:()=>{}});
+  assert.equal((html.match(/class="source-link"/g)||[]).length,1);
+  assert.match(html,/<pre><code>src\/a.ts/);
+  assert.match(html,/文档 <code>src\/a.ts<\/code><\/a>/);
+});
+
+test('最后一轮在输入区展示变更，历史轮保留查看入口和正文',()=>{
+  const result={...turn,input:'测试',status:'completed',before:'a',after:'b',changeCount:1,answer:'回答已保存',events:[]};
+  const html=renderToStaticMarkup(React.createElement(Turn,{turn:result,latest:true}));
+  assert.doesNotMatch(html,/history-changes/);
+  assert.match(html,/回答已保存/);
+  assert.match(render(result),/history-changes/);
+});

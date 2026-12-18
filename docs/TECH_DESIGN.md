@@ -22,6 +22,12 @@
 6. 分期迁移时每个阶段独立编译、测试和演示，不提前引入后期模块。
 7. 在授权范围内复用成熟实现和测试，同时完成品牌、包名、Java 21 与产品差异适配。
 
+## 桌面暖色 V4 显示层（2026-12-19）
+
+[视觉约定](../DESIGN.md)由现有 Electron 渲染器实现。`WorkspaceNav` 组织导航，`Turn` 在原 `timeline` 上对连续成功调用做展示分组，`ChangeDock` 展示本轮待处理审批或变更入口。`ComposerControls` 使用现有模型描述和 `reasoningEfforts`，流光由 CSS 驱动，拖动预览不写入会话。原来的 `session.update`、`approval.respond` 和 `plan.respond` 仍分开处理。
+
+`changes` 仍由查看操作触发，不在进入会话时预读。`turn-display.mjs` 只根据当前打开的差异做统计和路径索引；点击匹配的文件名仅展开并定位面板内的文件，不打开任意系统路径。正式界面不从回答文本推测测试是否通过。`DesktopService`、Electron 主进程、预加载接口、事件顺序、审批策略、快照和存储格式不变。见[桌面验收记录](engineering/desktop-mvp-verification.md)。
+
 ## 桌面 MVP 适配增量（2026-11-06）
 
 技能页面通过 `skills.list/skills.set` 读取独立注册表视图；可选的 `SkillPreferences` 按名称合并更新并原子写入 `~/.xhlcli/desktop/skills.json`，先保存再修改内存。任务注册表只在下一轮重新扫描时读取设置，页面操作不修改运行中任务的技能视图。原有不传设置文件的 CLI 注册表继续使用内存开关。

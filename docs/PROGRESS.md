@@ -1,6 +1,10 @@
 # XhlCLI 项目全局进度 (Progress)
 
-## 当前任务：Phase 21 `/learn` 主动学习（2026-12-18）
+## 当前任务：桌面暖色 V4 视觉重构（2026-12-19）
+
+已按确认原型迁移导航、会话排版、模型与推理面板、待处理审批和差异审阅。只调整 React 显示和交互，不变更 Java 引擎、Electron 桥接、权限与会话存储。见[设计基准](../DESIGN.md)、[验收条件](prd/desktop-codex-ui.md)和[验证记录](engineering/desktop-mvp-verification.md)。本机应用已原地更新，桌面 42 项、Java 专项 39 项、隔离窗口 29 项检查通过；分享包未更新，付费模型未调用。
+
+## 前次任务：Phase 21 `/learn` 主动学习（2026-12-18）
 
 终端和桌面端已支持从近期对话提炼规则，确认后按项目或全局保存。TASK-21-01～03 已通过离线验收；TASK-21-04 已同步文档并原地更新本机桌面应用。Java 903 项通过、1 项外部服务测试跳过，桌面 36 项通过。四个独立进程验证了预览失效、选择性保存和跨项目召回范围。真实模型提炼质量和 Electron 窗口点击未覆盖。详见[验收记录](engineering/phase-21-active-learning-verification.md)。
 
