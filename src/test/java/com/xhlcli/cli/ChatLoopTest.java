@@ -37,6 +37,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChatLoopTest {
     @Test
+    void learnCommandUsesCurrentConversationAndPreviewsWithoutSaving(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        AgentRunner agent=new FakeAgent(){
+            @Override public List<ChatMessage> history(){return List.of(ChatMessage.system("规则"),ChatMessage.user("请优先检查现有测试"),ChatMessage.assistant("我会先检查测试"));}
+        };
+        Harness h=new Harness(new ListInput(List.of("/learn", "/exit")),agent);
+        var requests=new java.util.concurrent.atomic.AtomicInteger();
+        h.loop.setLlmClient((messages,tools,listener,token)->{
+            requests.incrementAndGet();
+            assertTrue(tools.isEmpty());
+            return new com.xhlcli.model.ChatResponse("{\"rules\":[{\"rule\":\"优先检查现有测试\",\"reason\":\"用户明确要求\"}]}",TokenUsage.unknown());
+        });
+        var memory=new com.xhlcli.memory.MemoryManager(dir.resolve("global"),dir.resolve("project"));h.loop.setMemoryManager(memory);
+        assertEquals(0,h.loop.run());
+        assertEquals(1,requests.get());assertTrue(h.out().contains("预览 ID："));assertTrue(h.out().contains("确认保存：/learn save"));
+        assertTrue(memory.loadAll().isEmpty());
+    }
+    @Test
     void compactPreservesSessionAndContextShowsWatermarksCalibrationAndReport() {
         var budget = new com.xhlcli.context.TokenBudget(16000);
         budget.recordActualUsage(100, new TokenUsage(200, 0, true));

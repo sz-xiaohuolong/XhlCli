@@ -62,11 +62,12 @@ npm run distribute
 | `/skill` | `list/show/enable/disable/reload/run`；如 `/skill run 技能名 任务`，也可直接 `/技能名 任务` |
 | `/memory` | `list/search/recall/delete/clear`；`clear` 清空全局与当前项目长期记忆，保留聊天 |
 | `/save [--global] <内容>` | 保存项目或全局长期记忆；聊天本身自动保存，无需执行此命令 |
+| `/learn [--global] [关注点]` | 从当前聊天提炼规则。核对预览中的理由和范围，再复制保存命令选择编号，或用 `/learn cancel` 放弃。默认仅当前项目可用。 |
 | `/model` | `list/status/use`；如 `/model use deepseek:deepseek-chat`，仅可选已配置模型 |
 | `/context` | 查看历史消息数量、估算 Token、模型、工作目录及最近 Headroom 优化尝试 |
 | `/help` | 查看上述指令帮助 |
 
-本地管理指令不依赖模型配置；Plan、Team 和技能执行需要模型。未知或尚未接入的命令直接报错。斜杠指令暂不接受附件，发送失败时保留草稿与附件。
+Plan、Team、技能执行和 `/learn` 生成预览需要模型。保存或取消候选在本地完成。重启后旧预览不能再用于保存，需要重新输入 `/learn`。未知或尚未接入的命令直接报错。斜杠指令暂不接受附件，发送失败时保留草稿与附件。
 
 MCP 启停在本次应用运行期间对同一项目生效；重开应用按 MCP 配置初始化。技能开关沿用桌面技能设置。模型和审批模式按聊天保存。
 

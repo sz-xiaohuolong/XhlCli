@@ -27,5 +27,6 @@ public enum ChatCommand {
     RESTORE,
     TASK,
     TRACE,
-    REFLEXION
+    REFLEXION,
+    LEARN
 }

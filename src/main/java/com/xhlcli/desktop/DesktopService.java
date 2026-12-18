@@ -9,6 +9,7 @@ import com.xhlcli.agent.PlanExecuteAgent;
 import com.xhlcli.plan.ExecutionPlan;
 import com.xhlcli.llm.*;
 import com.xhlcli.model.*;
+import com.xhlcli.learning.LearnWorkflow;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
@@ -31,6 +32,7 @@ public final class DesktopService implements AutoCloseable {
     private final Map<String,ActiveTurn> active=new HashMap<>();
     private final Map<Path,String> busy=new HashMap<>();
     private final Map<Path,DesktopWorkspace> workspaces=new ConcurrentHashMap<>();
+    private final Map<String,LearnWorkflow> learnWorkflows=new HashMap<>();
     private volatile boolean closing;
     public DesktopService(Path home, Map<String,String> environment, Consumer<ObjectNode> publish) throws Exception {
         this.home=home;this.publish=publish;store=new DesktopStore(home);config=new DesktopConfig(home,environment);
@@ -245,18 +247,26 @@ public final class DesktopService implements AutoCloseable {
             com.xhlcli.context.ContextOptimizationReport optimization=null;
             double calibration=1.0;
             if(clearHistory) {
+                synchronized(this){learnWorkflows.remove(running.sessionId);}
                 result=new RunResult(running.turnId,RunStatus.COMPLETED,"已清空聊天上下文。","",0,TokenUsage.unknown());
                 nextHistory=List.of();
             }else if(!useAgent) {
-                String answer=DesktopCommands.local(command,resources,home,running.workspace,config,settings,history,running.token,target->{
+                String answer;
+                if(command.name().equals("/learn")) {
+                    answer=learn(running,command.arguments(),model,settings,history);
+                    // 预览只展示在当前轮次，绝不能通过普通聊天历史向模型传递未选择的规则。
+                    nextHistory=history;
+                } else {
+                    answer=DesktopCommands.local(command,resources,home,running.workspace,config,settings,history,running.token,target->{
                     synchronized(this){try {
                         updateSession(DesktopJson.MAPPER.createObjectNode().put("sessionId",running.sessionId).put("model",target));
                         emit(running,"session.model",Map.of("model",target));
                     }catch(Exception failure){throw new IllegalStateException(failure.getMessage(),failure);}}
                 },traces);
+                    nextHistory=new ArrayList<>(history);nextHistory.add(input);
+                    if(!answer.isBlank())nextHistory.add(ChatMessage.assistant(answer.length()>16000?answer.substring(0,16000)+"\n[指令输出已节选]":answer));
+                }
                 result=new RunResult(running.turnId,RunStatus.COMPLETED,answer,"",0,TokenUsage.unknown());
-                nextHistory=new ArrayList<>(history);nextHistory.add(input);
-                if(!answer.isBlank())nextHistory.add(ChatMessage.assistant(answer.length()>16000?answer.substring(0,16000)+"\n[指令输出已节选]":answer));
             }else try(var adapter=new DesktopAgent(running.workspace,home,model,config,new ApprovalBridge(running),(type,value)->emit(running,type,value),resources,running.turn.path("reasoningEffort").asText("default"),
                     (goal,plan)->reviewPlan(running,goal,plan))) {
                 adapter.setTraceRecorder(new com.xhlcli.trace.DefaultTraceRecorder(traces).scoped(running.sessionId, running.turnId,
@@ -301,6 +311,25 @@ public final class DesktopService implements AutoCloseable {
             }
         }
     }
+    private String learn(ActiveTurn running, String args, String model, ObjectNode settings, List<ChatMessage> history) {
+        Path workspace = running.workspace;
+        LearnWorkflow workflow;
+        synchronized (this) {
+            workflow = learnWorkflows.computeIfAbsent(running.sessionId,
+                    ignored -> new LearnWorkflow(text -> config.redact(text, workspace)));
+        }
+        var memory = new com.xhlcli.memory.MemoryManager(home.resolve(".xhlcli/memory"), workspace.resolve(".xhlcli/memory"));
+        if (LearnWorkflow.isLocalAction(args) || !workflow.hasUsableConversation(history))
+            return workflow.execute(args, history, null, memory, running.token);
+        workflow.discard();
+        try (var client = config.client(workspace, model, settings.path("reasoningEffort").asText("default"))) {
+            return workflow.execute(args, history, client, memory, running.token);
+        } catch (Exception failure) {
+            workflow.discard();
+            return "学习请求失败，未生成候选；请检查模型连接和设置。";
+        }
+    }
+
     private DesktopWorkspace resources(Path workspace) {
         return workspaces.computeIfAbsent(workspace,path->new DesktopWorkspace(home,path,config));
     }
@@ -431,7 +460,7 @@ public final class DesktopService implements AutoCloseable {
         ActiveTurn(String sessionId,String turnId,Path workspace,ObjectNode turn){this.sessionId=sessionId;this.turnId=turnId;this.workspace=workspace;this.turn=turn;}
     }
     @Override public void close() throws Exception {
-        synchronized(this){closing=true;for(var turn:active.values()){turn.token.cancel();if(turn.approval!=null)turn.approval.complete(ApprovalResult.reject("应用退出"));
+        synchronized(this){closing=true;learnWorkflows.clear();for(var turn:active.values()){turn.token.cancel();if(turn.approval!=null)turn.approval.complete(ApprovalResult.reject("应用退出"));
             if(turn.planReview!=null)turn.planReview.complete(PlanExecuteAgent.PlanReviewDecision.cancel());}}
         schedules.close();
         workers.shutdown();

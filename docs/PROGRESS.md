@@ -1,8 +1,10 @@
 # XhlCLI 项目全局进度 (Progress)
 
-> **首屏摘要**：已完成 **Phase 20：基于 Reflexion 的跨任务异步反思与情景记忆避坑闭环**（离线与真实双进程 Fat JAR 闭环 `VERIFIED`）；Java 全量 895 项（1 项既有 `HeadroomLiveTest` 跳过）、桌面 36 项及 `.agents/skills/verify-xhlcli/` 端到端验收全通过。唯一桌面应用已原地更新；本次不发布版本。
+## 当前任务：Phase 21 `/learn` 主动学习（2026-12-18）
 
-## 当前任务：Phase 20 Reflexion 跨任务异步反思与情景记忆（2026-12-16）
+终端和桌面端已支持从近期对话提炼规则，确认后按项目或全局保存。TASK-21-01～03 已通过离线验收；TASK-21-04 已同步文档并原地更新本机桌面应用。Java 903 项通过、1 项外部服务测试跳过，桌面 36 项通过。四个独立进程验证了预览失效、选择性保存和跨项目召回范围。真实模型提炼质量和 Electron 窗口点击未覆盖。详见[验收记录](engineering/phase-21-active-learning-verification.md)。
+
+## 前次任务：Phase 20 Reflexion 跨任务异步反思与情景记忆（2026-12-16）
 
 已完成 TASK-20-01 至 TASK-20-05 实现（Codex `gpt-6.1-sol high` 实现 + 主助手 Code Review 修复 6 项问题并补齐回归）、全量测试与真实双进程 Fat JAR 端到端闭环验收，并建立项目验证技能 `.agents/skills/verify-xhlcli/`。需求：[PRD](prd/phase-20-verification-repair.md)（`FROZEN`）；设计：[Spec](specs/2026-12-16-phase-20-verification-repair-design.md)（`APPROVED`）；计划：[Plan](plans/2026-12-16-phase-20-verification-repair.md)；验收证据：[验收报告](engineering/phase-20-verification-repair-verification.md)。真实付费模型反思质量与真机 Electron 图形窗口点击未覆盖。
 
@@ -159,6 +161,7 @@ task：功能开发、独立审查与真实 JAR 离线验收完成；`./mvnw ver
 | **Agent 执行轨迹与 `/trace`** | 双轨轨迹存储、CLI `/trace` 四级钻取与桌面端轨迹检查面板 | `VERIFIED`（离线回归，已同步远程） | [需求](prd/agent-trace-observability.md) → [验收](engineering/agent-trace-observability-verification.md) |
 | **Agent 四维自动化评估流水线** | 8 题四维客观/效率/安全/决策矩阵、独立评审校准与证据留存 | `VERIFIED`（离线与单 Agent 抽测，已同步远程） | [需求](prd/agent-evaluation-pipeline.md) → [验收](engineering/agent-evaluation-pipeline-verification.md) |
 | **Phase 20** Reflexion 跨任务异步反思 | Actor/Evaluator/Self-Reflection 异步闭环、项目级情景记忆缓冲区与 `/reflexion` 管理 | `VERIFIED`（全量单测 + 真实双进程 Fat JAR，已同步远程） | [需求](prd/phase-20-verification-repair.md) → [验收](engineering/phase-20-verification-repair-verification.md) |
+| **Phase 21** `/learn` 主动学习 | 预览、选择、确认、按范围保存和召回 | `VERIFIED`（离线范围） | [需求](prd/phase-21-active-learning.md) → [验收](engineering/phase-21-active-learning-verification.md) |
 | **v1.1**（目标 `v1.1.0`） | R01～R07 修复、能力声明校准 | `SPECIFIED`；设计 `PROPOSED`，计划 `DRAFT` | [需求](prd/v1.1-trusted-task-lifecycle.md) → [设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md) → [计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md) → [待执行验收](engineering/v1.1-trusted-task-lifecycle-verification.md) |
 
 ---

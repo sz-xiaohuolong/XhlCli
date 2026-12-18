@@ -21,6 +21,7 @@ public final class ChatLoop {
     private final com.xhlcli.hitl.HitlHandler hitlHandler;
     private com.xhlcli.cli.terminal.SafeHistory safeHistory;
     private com.xhlcli.memory.MemoryManager memoryManager;
+    private final com.xhlcli.learning.LearnWorkflow learnWorkflow;
     private com.xhlcli.context.ContextAssembler contextAssembler;
     private com.xhlcli.memory.ConversationHistoryCompactor compactor;
     private com.xhlcli.tool.local.search.GrepCodeTool grepCodeTool;
@@ -1071,6 +1072,7 @@ public final class ChatLoop {
         this.agent = Objects.requireNonNull(agent, "agent");
         this.renderer = Objects.requireNonNull(renderer, "renderer");
         this.config = Objects.requireNonNull(config, "config");
+        this.learnWorkflow = new com.xhlcli.learning.LearnWorkflow(text -> com.xhlcli.config.SecretRedactor.redact(text, config.apiKey()));
         this.hitlHandler = hitlHandler;
         this.teamMode = config.teamMode();
     }
@@ -1108,6 +1110,7 @@ public final class ChatLoop {
                     renderer.printMessage("当前会话 team-mode=" + teamMode.name().toLowerCase(java.util.Locale.ROOT));
                 }
                 case CLEAR -> {
+                    learnWorkflow.discard();
                     agent.clearHistory();
                     if (teamOrchestrator != null) {
                         teamOrchestrator.clearHistory();
@@ -1142,12 +1145,27 @@ public final class ChatLoop {
                 case SNAPSHOT -> handleSnapshot(input);
                 case RESTORE -> handleRestore(input);
                 case REFLEXION -> handleReflexion(input);
+                case LEARN -> handleLearn(input);
                 case TRACE -> handleTrace(input);
                 case TASK -> handleTask(input);
                 case UNKNOWN -> handleSkillInvocation(input);
                 case USER_MESSAGE -> sendTurn(input);
             }
         }
+    }
+
+    private void handleLearn(String input) {
+        String arguments = input.strip().replaceFirst("(?i)^/learn\\s*", "");
+        CancellationToken token = new CancellationToken();
+        if (!activeResponse.compareAndSet(null, token)) {
+            renderer.printMessage("当前请求仍在执行，请结束后再使用 /learn。");
+            return;
+        }
+        try {
+            renderer.printMessage(learnWorkflow.execute(arguments, agent.history(), currentClient, memoryManager, token));
+        } catch (RuntimeException failure) {
+            renderer.printMessage("学习操作失败；未输出模型或存储错误详情。");
+        } finally { activeResponse.compareAndSet(token, null); }
     }
 
     public boolean cancelActiveResponse() {

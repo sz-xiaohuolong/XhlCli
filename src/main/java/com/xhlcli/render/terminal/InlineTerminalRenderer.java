@@ -103,6 +103,7 @@ public final class InlineTerminalRenderer implements TerminalRenderer {
         println("  \u001B[33m/config\u001B[0m                查看非敏感配置详情");
         println("  \u001B[33m/clear\u001B[0m                 清空当前会话历史");
         println("  /save [--global] <内容>   保存项目或全局长期记忆");
+        println("  /learn [--global] [关注点] 从对话提炼候选；确认后 /learn save <ID> <编号|all>");
         println("  /memory [list|search|recall|delete|clear] 管理记忆；recall <问题> 预览召回");
         println("  /context                 查看预算和主对话最近实际注入的记忆");
         println("  \u001B[33m/history [list|clear]\u001B[0m  查看或清空本地输入历史");

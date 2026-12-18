@@ -35,6 +35,7 @@
 | P1 | [Agent 执行轨迹与 `/trace`](prd/agent-trace-observability.md) | 已交付（2026-12-08，未打 Tag） | 本地双轨轨迹存储、CLI `/trace` 四级钻取与桌面端轨迹检查面板 |
 | P2 | [Agent 四维自动化评估流水线](prd/agent-evaluation-pipeline.md) | 已交付（2026-12-10，未打 Tag） | 8 题四维客观/效率/安全/决策矩阵、独立评审校准与证据留存 |
 | P1 | [Phase 20 Reflexion 跨任务异步反思](prd/phase-20-verification-repair.md) | 已交付（2026-12-16，未打 Tag） | Actor/Evaluator/Self-Reflection 三角色异步反思、项目级情景记忆避坑注入与 `/reflexion` 管理 |
+| P1 | [Phase 21 `/learn` 主动学习](prd/phase-21-active-learning.md) | 已完成离线验收（2026-12-18） | 用户从对话中选择要记住的规则，按项目或全局保存 |
 | P1 | [v1.1 可信任务生命周期](prd/v1.1-trusted-task-lifecycle.md)（目标 v1.1.0） | 规划中（2026-10-16，设计提案待评审，未实现） | 第一批可信任务生命周期：快照边界 R01、工作区与租约 R02/R03、取消与实际停止 R04/R05、可靠压缩 R06/R07、能力声明校准 |
 
 v1.1 的[需求](prd/v1.1-trusted-task-lifecycle.md)、[拟议设计](specs/2026-10-16-v1.1-trusted-task-lifecycle-design.md)、[实施计划](plans/2026-10-16-v1.1-trusted-task-lifecycle.md)与[验收矩阵](engineering/v1.1-trusted-task-lifecycle-verification.md)为后续独立规划入口；Phase 19 不代表这些修复已完成。历史交付状态保留当时记录；Runtime 入口、实时 SSE、浏览器操作和工具化 Reviewer 的缺口见[审查报告](engineering/xhlcli-claude-qoder-review-2026-10-16.md)，本批只校准相关声明，不补齐这些产品能力。

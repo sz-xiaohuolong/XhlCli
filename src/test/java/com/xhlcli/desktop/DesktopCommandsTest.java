@@ -36,7 +36,7 @@ class DesktopCommandsTest {
         try(var service=new DesktopService(temp.resolve("home"),Map.of(),events::add)) {
             id=session(service);
             var catalog=service.handle("commands.list",params("sessionId",id));
-            assertTrue(catalog.toString().contains("/plan"));assertTrue(catalog.toString().contains("/mcp"));
+            assertTrue(catalog.toString().contains("/plan"));assertTrue(catalog.toString().contains("/mcp"));assertTrue(catalog.toString().contains("/learn"));
             var help=command(service,events,id,"/HELP");assertEquals("completed",help.path("status").asText());assertTrue(help.path("answer").asText().contains("/team"));
             assertEquals("completed",command(service,events,id,"/save 项目标记 maple").path("status").asText());
             assertTrue(command(service,events,id,"/memory search maple").path("answer").asText().contains("maple"));
@@ -62,6 +62,38 @@ class DesktopCommandsTest {
         }
         try(var service=new DesktopService(temp.resolve("home"),env,events::add)) {
             assertEquals("openai:gpt-4o",service.handle("state",params()).path("sessions").get(0).path("model").asText());
+        }
+    }
+    @Test void learnPreviewsThenSavesAndInjectsOnlyConfirmedRule() throws Exception {
+        try(var server=new MockWebServer()) {
+            server.start();server.enqueue(response("已完成工程检查"));
+            server.enqueue(response("{\"rules\":[{\"rule\":\"优先检查现有测试\",\"reason\":\"用户明确要求先核验当前行为\"},{\"rule\":\"中文说明给出具体例子\",\"reason\":\"用户明确偏好通俗说明\"}]}"));
+            server.enqueue(response("下一步已完成"));
+            var events=new LinkedBlockingQueue<ObjectNode>();
+            var env=Map.of("DEEPSEEK_API_KEY","test-only","DEEPSEEK_BASE_URL",server.url("/").toString());
+            try(var service=new DesktopService(temp.resolve("home"),env,events::add)) {
+                String id=session(service);
+                service.handle("session.update",params("sessionId",id,"model","deepseek:deepseek-chat"));
+                assertEquals("completed",command(service,events,id,"请检查当前项目测试是否覆盖失败路径").path("status").asText());
+                String preview=command(service,events,id,"/learn").path("answer").asText();
+                assertTrue(preview.contains("预览 ID："));assertTrue(preview.contains("依据："));
+                String previewId=preview.substring("预览 ID：".length(),preview.indexOf('（'));
+                assertTrue(Files.notExists(temp.resolve("project/.xhlcli/memory/long_term.jsonl")));
+                assertTrue(command(service,events,id,"/learn save "+previewId+" 2").path("answer").asText().contains("项目已保存"));
+                assertEquals(1,new com.xhlcli.memory.MemoryManager(temp.resolve("home/.xhlcli/memory"),temp.resolve("project/.xhlcli/memory")).loadAll().size());
+                assertEquals("completed",command(service,events,id,"请给中文说明和具体例子").path("status").asText());
+                RecordedRequest first=server.takeRequest(5,TimeUnit.SECONDS);first.getBody().readUtf8();
+                RecordedRequest learn=server.takeRequest(5,TimeUnit.SECONDS);
+                JsonNode learnBody=DesktopJson.MAPPER.readTree(learn.getBody().readUtf8());
+                assertFalse(learnBody.has("tools"));
+                RecordedRequest followup=server.takeRequest(5,TimeUnit.SECONDS);
+                String sent=followup.getBody().readUtf8();
+                assertFalse(sent.contains("优先检查现有测试"),"未选中的候选不能进入普通聊天");
+                assertFalse(sent.contains("用户明确偏好通俗说明"));
+                assertFalse(sent.contains(previewId));
+                assertTrue(sent.contains("中文说明给出具体例子"));
+                assertTrue(sent.contains("历史参考资料"));
+            }
         }
     }
     @Test void skillsExecuteThroughRealAgentAndRespectDisabledState() throws Exception {

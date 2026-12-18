@@ -3,7 +3,7 @@
 > 文档状态：已确认，可用于分期实现
 > 设计版本：v1.0
 > Java 基线：21
-> 更新日期：2026-12-16（持续同步桌面端、Headroom、混合上下文压缩、`/trace` 可观测性、四维评估流水线与 Phase 20 Reflexion）
+> 更新日期：2026-12-18（Phase 21 `/learn` 主动学习）
 > 产品需求：[`PRD.md`](PRD.md)
 
 > 实现状态（2026-12-10）：已完成 Phase 00~19、长期记忆召回、后台只读任务可靠性、Electron/React 桌面端（含定时任务、Plan/Diff 批注与轨迹检查面板）、Headroom 工具正文压缩、混合分层上下文压缩、Agent 执行轨迹与 `/trace` 可观测性、以及 Agent 四维自动化评估流水线；各阶段细节与验收边界见下文增量章节及 [`PROGRESS.md`](PROGRESS.md)。v1.1 完整目标方案单独维护。
@@ -112,6 +112,12 @@ Markdown 首屏由 `FourDimensionMatrix` 将同一批结果排成四维总览和
 项目缓冲区使用独立锁文件、进程内锁、跨进程文件锁、同目录临时文件、POSIX `0600` 和原子替换；读写均拒绝符号链接。轨迹与教训字段复用 `SecretRedactor`、`TraceStore.redactStructured` 并补充私钥与裸密钥脱敏。配置默认开启，支持 `XHLCLI_REFLEXION_ENABLED` 等环境变量及存储目录覆盖。CLI/桌面复用管理操作，桌面继续沿用现有服务本地命令分发路径；同工作区并发会话分别登记引擎，避免关闭另一个会话的任务。
 
 范围、全量测试与真实双进程 Fat JAR 端到端验收证据见[验收记录](engineering/phase-20-verification-repair-verification.md)。真实付费模型反思质量与真机 Electron 图形界面点击尚未覆盖。
+
+## 2.1.5 用户主动学习（Phase 21，2026-12-18）
+
+终端的 `ChatLoop` 和桌面端的 `DesktopService` 共用 [LearnWorkflow](../src/main/java/com/xhlcli/learning/LearnWorkflow.java)。用户输入 `/learn` 后，当前模型只收到经过筛选和脱敏的近期问答及关注点，不能使用工具。程序校验返回的候选规则和理由，生成仅当前会话可用的预览编号。桌面端把结果留在可见聊天记录中，不加入普通模型对话历史。
+
+用户确认后，`MemoryManager.saveLearned` 只保存选中的规则正文，来源标记为 `learn`。`LongTermMemory.saveWithResult` 在文件锁内检查重复并返回新建或已有的记忆 ID。写入时检查记忆目录、`.xhlcli`、记忆文件及锁文件的符号链接。后续按已有长期记忆机制召回，与 Phase 20 自动写入的情景记忆分开管理。详见[提炼与确认规则](specs/2026-12-18-phase-21-active-learning-design.md)及[验收记录](engineering/phase-21-active-learning-verification.md)。
 
 ## 2.2 历史已交付技术基线 (Phase 17, v0.15.1)
 

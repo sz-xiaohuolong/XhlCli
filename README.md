@@ -174,11 +174,26 @@ Agent 调试的核心难点在于过程黑盒。XhlCLI 内置本地优先的 `co
 | `/mcp [list\|status\|tools\|resources\|read\|restart]` | CLI · 桌面端 | 查看与管理 MCP 外部工具和资源服务 |
 | `/skill [list\|show\|enable\|disable\|reload\|run]` | CLI · 桌面端 | 管理复用技能；也支持直接输入 `/<技能名> <任务>` 调用 |
 | `/save [--global] <内容>` / `/memory [...]` | CLI · 桌面端 | 保存、搜索、预览召回或清理长期记忆 |
+| `/learn [--global] [关注点]` | CLI · 桌面端 | 从最近的对话中提炼候选规则，选中并确认后才保存 |
 | `/context` / `/compact` | CLI · 桌面端(`/context`) | 查看上下文预算、校准系数、压缩报告与最近召回记忆 |
 | `/index` / `/search` / `/search-text` | CLI | 构建代码库 AST+SQLite 语义索引、混合搜索与精确正则检索 |
 | `/snapshot` / `/restore <N>` | CLI（桌面为侧栏 Diff 撤销） | 管理 Side-Git 隔离快照并将工作区恢复到指定轮次之前 |
 | `/task [list\|add\|log\|cancel]` | CLI | 后台只读分析任务队列（不开放写文件、命令执行或 MCP） |
 | `/browser` / `/prompt` / `/history` / `/config` | CLI | 浏览器沙箱会话管理、8 层系统提示词脱敏导出与配置核对 |
+
+---
+
+### 让 Agent 记住刚才的纠正
+
+如果你刚刚纠正了 Agent 的做法，例如“改前端样式时别动后端接口”，可以在同一聊天中输入 `/learn 修改范围`。不指定关注点时直接输入 `/learn`。当前模型会根据近期对话提出最多三条规则，并说明依据。
+
+先看预览，再复制其中的保存命令。假设这次预览编号为 `abc12345`：
+
+- `/learn save abc12345 1` 只保存第一条；用 `1,3` 选择多条，或用 `all` 保存全部。
+- `/learn cancel` 放弃这批候选。重新生成后请使用新编号。
+- `/memory list` 查看已保存的规则，`/memory delete <记忆ID>` 删除误存的规则。
+
+默认只保存到当前项目。要让所有项目都能参考，生成预览时使用 `/learn --global`。记忆按相关性召回，不会改写 `AGENTS.md` 或授予额外权限。已经想好规则原文时，直接用 `/save` 即可。详见[使用与验收步骤](docs/engineering/phase-21-active-learning-verification.md)。
 
 ---
 

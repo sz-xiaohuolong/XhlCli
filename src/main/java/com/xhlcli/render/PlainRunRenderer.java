@@ -78,6 +78,7 @@ public final class PlainRunRenderer implements TerminalRenderer {
         out.println("  /config   Show non-secret configuration");
         out.println("  /clear    Clear conversation history");
         out.println("  /save [--global] <内容>  保存项目或全局长期记忆");
+        out.println("  /learn [--global] [关注点]  从对话提炼候选；确认后 /learn save <ID> <编号|all>");
         out.println("  /memory [list|search|recall|delete|clear] 管理记忆；recall <问题> 预览召回");
         out.println("  /context  查看上下文预算和主对话最近实际注入的记忆");
         out.println("  /history [list|clear]  View or clear input history");

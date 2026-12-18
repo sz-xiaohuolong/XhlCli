@@ -23,6 +23,12 @@ public class MemoryManager {
         return projectMemory.save(MemoryEntry.create(content, "project", source));
     }
 
+    /** 为学习确认保留写入结果 ID，并复用现有项目/全局文件锁和原子替换。 */
+    public LongTermMemory.SaveResult saveLearned(String content, boolean global) {
+        var entry = MemoryEntry.create(content, global ? "global" : "project", "learn");
+        return (global ? globalMemory : projectMemory).saveWithResult(entry);
+    }
+
     public List<MemoryEntry> loadAll() {
         List<MemoryEntry> all = new ArrayList<>();
         all.addAll(globalMemory.loadAll());

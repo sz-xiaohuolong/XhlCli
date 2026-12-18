@@ -34,6 +34,7 @@ public final class ChatCommandParser {
             case "/snapshot" -> ChatCommand.SNAPSHOT;
             case "/restore" -> ChatCommand.RESTORE;
             case "/reflexion" -> ChatCommand.REFLEXION;
+            case "/learn" -> ChatCommand.LEARN;
             case "/trace" -> ChatCommand.TRACE;
             case "/task" -> ChatCommand.TASK;
             default -> ChatCommand.UNKNOWN;

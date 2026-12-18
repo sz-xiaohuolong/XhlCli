@@ -9,5 +9,5 @@ export function needsModel(input,catalog){
   if(!text.startsWith('/'))return true;
   const normalized=text.toLowerCase().replace(/\s+/g,' ');
   const entry=catalog.filter(item=>normalized===item.command||normalized.startsWith(item.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0];
-  return !!entry?.requiresModel&&normalized.length>entry.command.length;
+  return !!entry?.requiresModel&&(entry.command==='/learn'||normalized.length>entry.command.length);
 }

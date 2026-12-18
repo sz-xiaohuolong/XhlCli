@@ -25,6 +25,7 @@ final class DesktopCommands {
         new Entry("/mcp","查看和管理项目 MCP 服务","/mcp [list|status|tools|resources|read|start|stop|restart|logs|reload]",false),
         new Entry("/skill","查看、启停或运行技能","/skill [list|show|enable|disable|reload|run]",false),
         new Entry("/memory","查看、搜索和管理长期记忆","/memory [list|search|recall|delete|clear]",false),
+        new Entry("/learn","从当前对话提炼候选规则，确认后保存；用 /learn help 查看用法","/learn [--global] [关注点]",true),
         new Entry("/save","保存长期记忆","/save [--global] <记忆内容>",false),
         new Entry("/model","查看或切换当前聊天的模型","/model [list|status|use <模型标识>]",false),
         new Entry("/context","查看当前聊天的上下文信息","/context",false)
@@ -42,6 +43,7 @@ final class DesktopCommands {
             result.add(new Entry("/mcp "+sub,"MCP · "+switch(sub){case "list"->"列出服务";case "status"->"服务详情";case "tools"->"可用工具";case "resources"->"可用资源";case "read"->"读取资源";case "start"->"启动服务";case "stop"->"停止服务";case "restart"->"重启服务";case "logs"->"服务日志";default->"重新加载配置";},"/mcp "+sub,false));
         for(String sub:List.of("list","show","enable","disable","reload","run"))result.add(new Entry("/skill "+sub,"技能 · "+switch(sub){case "list"->"列出技能";case "show"->"查看正文";case "enable"->"启用技能";case "disable"->"禁用技能";case "run"->"运行技能";default->"重新加载";},"/skill "+sub,sub.equals("run")));
         for(String sub:List.of("list","search","recall","delete","clear"))result.add(new Entry("/memory "+sub,"记忆 · "+switch(sub){case "list"->"列出记忆";case "search"->"搜索内容";case "recall"->"预览召回";case "delete"->"按 ID 删除";default->"清空记忆";},"/memory "+sub,false));
+        for(String sub:List.of("help","save","cancel"))result.add(new Entry("/learn "+sub,"学习 · "+switch(sub){case "help"->"查看用法";case "save"->"确认保存候选";default->"丢弃候选";},"/learn "+sub,false));
         for(String sub:List.of("list","status","use"))result.add(new Entry("/model "+sub,"模型 · "+switch(sub){case "list"->"列出已配置模型";case "status"->"当前模型";default->"切换模型";},"/model "+sub,false));
         if(resources!=null)for(var skill:resources.skillView().listAll()) {
             String name="/"+skill.name().toLowerCase(Locale.ROOT);

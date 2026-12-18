@@ -28,6 +28,7 @@ class ChatCommandParserTest {
         assertEquals(ChatCommand.HISTORY, parser.parse("/history"));
         assertEquals(ChatCommand.HISTORY, parser.parse("/history list"));
         assertEquals(ChatCommand.HISTORY, parser.parse("/history clear"));
+        assertEquals(ChatCommand.LEARN, parser.parse("/learn --global 偏好"));
     }
 
     @Test

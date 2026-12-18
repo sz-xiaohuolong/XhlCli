@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- **Phase 21：`/learn` 主动学习**。终端和桌面聊天支持从近期对话提炼候选规则。用户核对依据并选择后，才把规则保存到项目或全局长期记忆。可用 `/memory` 查看、预览召回或删除。
 - **Phase 20：基于 Reflexion 的跨任务异步反思与情景记忆闭环**：新增 `com.xhlcli.reflexion` 子系统（`DeterministicTrajectoryEvaluator`、`LlmSelfReflector`、`EpisodicMemoryBuffer`、`EpisodicMemoryRetriever`、`AsyncReflexionEngine`），支持单 Agent 失败/踩坑轨迹后台异步提炼脱敏教训并在 Next Trial / Next Session 按校准预算自动注入避坑；接入 Trace `CONTEXT` 元数据、CLI 与桌面端 `/reflexion` 管理命令族，并新增项目级端到端验证技能 `.agents/skills/verify-xhlcli/`。
 - **工程与文档自动化护栏**：新增 `RepoArchitectureLintTest` 与 `desktop/test/repo-hygiene.test.cjs`，用测试强制校验架构分层、依赖白名单、Electron 沙箱、纯图标无障碍、源码脱敏、`docs/` 本地链接与新文档命名规范；加固 `SecretRedactor` 对 `x-api-key`、`secret` 与 `&` 分隔符的脱敏并避免误伤 token 计数字段。
 - **Agent 四维自动化评估流水线**：扩展 `scripts/team_minimal_eval.py --pipeline` 与 `engineering-8.v2` 题集，输出四维总览与逐次四维矩阵（`FourDimensionMatrix`）、独立评审校准与脱敏证据归档。

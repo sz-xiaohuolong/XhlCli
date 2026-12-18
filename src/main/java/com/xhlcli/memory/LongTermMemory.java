@@ -52,8 +52,15 @@ public class LongTermMemory {
      * 保存记忆条目；若当前文件中已存在同 scope、同生命周期元数据且规范化内容一致的活跃记录，则跳过并返回 false。
      */
     public boolean save(MemoryEntry entry) {
+        return saveWithResult(entry).saved();
+    }
+
+    /** 保存或返回重复记录的 ID；判断与写入在同一文件锁内完成。 */
+    public SaveResult saveWithResult(MemoryEntry entry) {
         Objects.requireNonNull(entry, "entry");
+        checkMemoryPath();
         return withWriteLock(() -> {
+            checkMemoryPath();
             List<String> rawLines = Files.exists(normalizedFile)
                     ? Files.readAllLines(normalizedFile, StandardCharsets.UTF_8)
                     : List.of();
@@ -63,15 +70,28 @@ public class LongTermMemory {
                 if (line.isBlank()) continue;
                 MemoryEntry existing = tryParse(line);
                 if (existing != null && isActiveDuplicate(existing, entry, normalizedContent, now)) {
-                    return false;
+                    return new SaveResult(false, existing.id());
                 }
             }
             List<String> updated = new ArrayList<>(rawLines.size() + 1);
             updated.addAll(rawLines);
             updated.add(mapper.writeValueAsString(entry));
             writeLinesAtomically(updated);
-            return true;
+            return new SaveResult(true, entry.id());
         });
+    }
+
+    public record SaveResult(boolean saved, String id) {}
+
+    private void checkMemoryPath() {
+        Path dir = normalizedFile.getParent();
+        Path base = dir.getParent();
+        // 只检查存储根下的路径；macOS 上工作区本身可能经过 /var 等系统链接。
+        if (Files.isSymbolicLink(dir) || (base != null && base.endsWith(".xhlcli")
+                && Files.isSymbolicLink(base)) || Files.isSymbolicLink(normalizedFile)
+                || Files.isSymbolicLink(lockFile())) {
+            throw new IllegalStateException("记忆存储路径不允许符号链接");
+        }
     }
 
     public List<MemoryEntry> loadAll() {
@@ -197,7 +217,8 @@ public class LongTermMemory {
                 Files.createDirectories(parent);
             }
             // 侧车锁文件不删除，避免不同进程锁住不同 inode。
-            try (FileChannel lockChannel = FileChannel.open(lockFile(), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+            try (FileChannel lockChannel = FileChannel.open(lockFile(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                    java.nio.file.LinkOption.NOFOLLOW_LINKS);
                  FileLock ignored = lockChannel.lock()) {
                 return action.run();
             }
