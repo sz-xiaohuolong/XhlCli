@@ -46,11 +46,23 @@ final class DesktopStore implements AutoCloseable {
         } catch (Exception failure) { lock.release(); channel.close(); throw failure; }
     }
     synchronized ObjectNode session(String id) {
-        for (var item : state.withArray("sessions")) if (item.path("id").asText().equals(id)) return (ObjectNode) item;
+        for (var item : state.withArray("sessions")) {
+            if (!item.path("id").asText().equals(id)) continue;
+            String projectId = item.path("projectId").asText();
+            for (var project : state.withArray("projects")) {
+                if (projectId.equals(project.path("id").asText()) && project.path("removed").asBoolean())
+                    throw new IllegalStateException("项目已移除，请重新添加项目");
+            }
+            return (ObjectNode) item;
+        }
         throw new IllegalArgumentException("会话不存在");
     }
     synchronized ObjectNode project(String id) {
-        for (var item : state.withArray("projects")) if (item.path("id").asText().equals(id)) return (ObjectNode) item;
+        for (var item : state.withArray("projects")) {
+            if (!item.path("id").asText().equals(id)) continue;
+            if (item.path("removed").asBoolean()) throw new IllegalStateException("项目已移除，请重新添加项目");
+            return (ObjectNode) item;
+        }
         throw new IllegalArgumentException("项目不存在");
     }
     synchronized void save() throws Exception { DesktopJson.writePrivate(file, state); }

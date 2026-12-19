@@ -118,6 +118,55 @@ class DesktopServiceTest {
             assertThrows(IllegalArgumentException.class,()->service.handle("session.update",params("sessionId",deleted,"title","不存在")));
         }
     }
+    @Test void removingProjectHidesItsSessionsAndRestoresTheSameRecordsAfterRestart() throws Exception {
+        Path home=temp.resolve("home"),project=Files.createDirectory(temp.resolve("project"));
+        Path other=Files.createDirectory(temp.resolve("other"));
+        Path source=Files.writeString(project.resolve("source.txt"),"保留项目文件");
+        var events=new LinkedBlockingQueue<ObjectNode>();
+        String projectId,thread,archived,otherThread;
+        com.fasterxml.jackson.databind.JsonNode previous;
+        try(var service=new DesktopService(home,Map.of(),events::add)) {
+            projectId=service.handle("project.add",params("path",project.toString())).path("id").asText();
+            String otherId=service.handle("project.add",params("path",other.toString())).path("id").asText();
+            thread=service.handle("session.create",params("projectId",projectId)).path("id").asText();
+            archived=service.handle("session.create",params("projectId",projectId)).path("id").asText();
+            otherThread=service.handle("session.create",params("projectId",otherId)).path("id").asText();
+            service.handle("session.update",params("sessionId",thread,"title","保留历史").put("pinned",true));
+            service.handle("session.update",params("sessionId",archived).put("archived",true));
+            service.handle("turn.start",params("sessionId",thread,"input","/help"));
+            assertEquals("completed",await(events,"turn.finished").at("/data/status").asText());
+            previous=service.handle("state",params());
+            Path stateFile=home.resolve(".xhlcli/desktop/state.json"),backup=stateFile.resolveSibling("state.backup");
+            Files.move(stateFile,backup);Files.createDirectory(stateFile);
+            try {
+                assertThrows(Exception.class,()->service.handle("project.remove",params("projectId",projectId)));
+                assertEquals(previous,service.handle("state",params()));
+            }finally{Files.delete(stateFile);Files.move(backup,stateFile);}
+            assertTrue(service.handle("project.remove",params("projectId",projectId)).path("ok").asBoolean());
+            var visible=service.handle("state",params());
+            assertEquals(1,visible.path("projects").size());
+            assertEquals(1,visible.path("sessions").size());
+            assertEquals(otherThread,visible.at("/sessions/0/id").asText());
+            assertThrows(IllegalStateException.class,()->service.handle("session.create",params("projectId",projectId)));
+            assertThrows(IllegalStateException.class,()->service.handle("turn.start",params("sessionId",thread,"input","/help")));
+            assertEquals("保留项目文件",Files.readString(source));
+        }
+        try(var service=new DesktopService(home,Map.of(),events::add)) {
+            var hidden=service.handle("state",params());
+            assertEquals(1,hidden.path("projects").size());
+            assertEquals(1,hidden.path("sessions").size());
+            Path stateFile=home.resolve(".xhlcli/desktop/state.json"),backup=stateFile.resolveSibling("state.backup");
+            Files.move(stateFile,backup);Files.createDirectory(stateFile);
+            try {
+                assertThrows(Exception.class,()->service.handle("project.add",params("path",project.toString())));
+                assertEquals(hidden,service.handle("state",params()));
+            }finally{Files.delete(stateFile);Files.move(backup,stateFile);}
+            assertEquals(projectId,service.handle("project.add",params("path",project.toString())).path("id").asText());
+            assertEquals(previous,service.handle("state",params()));
+            assertEquals(projectId,service.handle("project.add",params("path",project.toString())).path("id").asText());
+            assertEquals(archived,service.handle("state",params()).at("/sessions/1/id").asText());
+        }
+    }
     @Test void automaticApprovalExecutesToolsButKeepsPathProtection() throws Exception {
         try(var server=new MockWebServer()) {
             server.start();server.enqueue(tool("auto.txt","自动批准的内容"));server.enqueue(response("完成"));
@@ -150,6 +199,7 @@ class DesktopServiceTest {
                 service.handle("turn.start",params("sessionId",id,"input","先等待审批"));
                 var approval=await(events,"approval.request");assertFalse(Files.exists(project.resolve("first.txt")));
                 assertThrows(IllegalStateException.class,()->service.handle("session.delete",params("sessionId",id)));
+                assertThrows(IllegalStateException.class,()->service.handle("project.remove",params("projectId",projectId)));
                 Path stateFile=temp.resolve("home/.xhlcli/desktop/state.json"),backup=stateFile.resolveSibling("state.backup");
                 Files.move(stateFile,backup);Files.createDirectory(stateFile);
                 try {

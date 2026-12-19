@@ -2,10 +2,10 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Turn} from './turn-view.jsx';
 import {applyTurnEvent} from './conversation-events.mjs';
-import {FolderOpen,Folder,SquarePen,PanelLeft,ArrowUp,Plus,X,ChevronDown,ShieldCheck,Terminal,FileText,Image,Check,Square,LoaderCircle,Archive,Pin,MoreHorizontal,ArrowLeft,AlertCircle,RefreshCw,Activity,Files,Trash2} from 'lucide-react';
+import {FolderOpen,Folder,FolderMinus,SquarePen,PanelLeft,ArrowUp,Plus,X,ChevronDown,ShieldCheck,Terminal,FileText,Image,Check,Square,LoaderCircle,Archive,Pin,MoreHorizontal,ArrowLeft,AlertCircle,RefreshCw,Activity,Files,Trash2} from 'lucide-react';
 import './style.css';
 import {WorkspaceNav,BrandMark} from './workspace-nav.jsx';
-import {SessionSearch,DeleteSessionDialog} from './session-dialogs.jsx';
+import {SessionSearch,DeleteSessionDialog,RemoveProjectDialog} from './session-dialogs.jsx';
 import {ChangeDock} from './change-dock.jsx';
 import {running,fileIndex,diffStats} from './turn-display.mjs';
 import ScheduledTasks from './ScheduledTasks.jsx';
@@ -26,6 +26,7 @@ function App(){
   const [page,setPage]=useState('chat'),[sidebar,setSidebar]=useState(true),[loading,setLoading]=useState(true),[error,setError]=useState(''),[toast,setToast]=useState('');
   const [searching,setSearching]=useState(false),[archives,setArchives]=useState(false),[menu,setMenu]=useState(false);
   const [deleteTarget,setDeleteTarget]=useState(null);
+  const [removeProjectTarget,setRemoveProjectTarget]=useState(null);
   const [drafts,setDrafts]=useState({}),[attachments,setAttachments]=useState([]),[sending,setSending]=useState(false),[models,setModels]=useState([]),[defaultModel,setDefaultModel]=useState(''),[diff,setDiff]=useState(null),[traceTarget,setTraceTarget]=useState(null);
   const [newModel,setNewModel]=useState(''),[newEffort,setNewEffort]=useState('default'),[modelSaving,setModelSaving]=useState(false);
   const [approvalSaving,setApprovalSaving]=useState(null),[newApprovalMode,setNewApprovalMode]=useState('on-request');
@@ -127,6 +128,16 @@ function App(){
     if(selected===item.id)newChat();
     notify('聊天已删除');
   };
+  const removeProject=async item=>{
+    if(sending)throw new Error('请等待当前任务提交后再移除项目');
+    await request('project.remove',{projectId:item.id});
+    setState(current=>({...current,projects:current.projects.filter(p=>p.id!==item.id),sessions:current.sessions.filter(s=>s.projectId!==item.id)}));
+    if(project?.id===item.id){
+      openProject(state.projects.find(p=>p.id!==item.id)?.id||null);
+      setArchives(false);setAttachments([]);setDiff(null);setTraceTarget(null);
+    }
+    notify('项目已移除，聊天记录已保留');
+  };
   // 保留按需读取：定位只改变已打开面板的焦点，不新增请求。
   const viewChanges=(turn,path)=>{
     if(path&&diff?.turn.id===turn.id){setDiff({...diff,focus:{path}});return;}
@@ -173,6 +184,7 @@ function App(){
           {projectsOpen&&<div className="dropdown project-menu">
             {state.projects.map(item=><button key={item.id} title={item.path} onClick={()=>openProject(item.id)}><Folder size={15}/><span>{item.name}</span>{item.id===project?.id&&<Check size={14}/>}</button>)}
             <button onClick={()=>{setProjectsOpen(false);addProject()}}><Plus size={15}/>添加项目</button>
+            {project&&<button className="delete-menu-item" disabled={directoryBusy||sending} onClick={()=>{setProjectsOpen(false);setRemoveProjectTarget(project)}}><FolderMinus size={15}/>移除当前项目</button>}
           </div>}
         </div>
         <div className="header-actions">{project&&<button className="subtle-button" aria-label="执行轨迹" title="执行轨迹" onClick={openTraceList}><Activity size={14}/><span>执行轨迹</span></button>}{session&&<><button className="subtle-button" aria-label="打开终端" title="打开终端" onClick={()=>act(()=>api.openTerminal(session.id))}><Terminal size={15}/><span>终端</span></button><div className="menu-wrapper"><IconButton icon={MoreHorizontal} label="聊天操作" onClick={()=>{setProjectsOpen(false);setMenu(!menu)}}/>{menu&&<div className="dropdown"><button onClick={()=>{setRename(session.id);setName(session.title);setMenu(false);}}><SquarePen size={15}/>重命名</button><button onClick={()=>{update({pinned:!session.pinned});setMenu(false);}}><Pin size={15}/>{session.pinned?'取消置顶':'置顶聊天'}</button><button onClick={()=>{update({archived:!session.archived});setMenu(false);}}><Archive size={15}/>{session.archived?'恢复聊天':'归档聊天'}</button><button className="delete-menu-item" disabled={!!activeTurn||sending} onClick={()=>{setMenu(false);setDeleteTarget(session);}}><Trash2 size={15}/>删除聊天</button></div>}</div></>}</div>
@@ -180,7 +192,7 @@ function App(){
     </header>
     <div className="workspace">
       {page==='schedules'?<ScheduledTasks projects={state.projects} sidebar={showSidebar} onProjectsChanged={refresh} onSettings={()=>setPage('settings')}/>:<>
-      {showSidebar&&<WorkspaceNav {...{state,selected,project,archives,setArchives,select,openProject,addProject,newChat,setPage,searching,setSearching}} onDelete={setDeleteTarget}/>}
+      {showSidebar&&<WorkspaceNav {...{state,selected,project,archives,setArchives,select,openProject,addProject,newChat,setPage,searching,setSearching}} onDelete={setDeleteTarget} onRemoveProject={setRemoveProjectTarget}/>}
       <main className="main-panel">
         {page==='skills'?<SkillsPage projects={state.projects} project={project} notify={notify}/>:page==='settings'?<SettingsPage project={project} session={session} approvalMode={approvalMode} onError={setError} notify={notify} onSaved={()=>{refresh();request('config.get',project?{projectId:project.id}:{}).then(config=>{setModels(config.models);setDefaultModel(config.defaultModel);}).catch(failure=>setError(failure.message));}}/>:<>
           <div className="chat-workspace"><div className={'conversation'+(landing?' landing':'')}>
@@ -215,6 +227,7 @@ function App(){
     {toast&&<div className="toast" role="status"><Check size={16}/>{toast}</div>}
     {searching&&<SessionSearch state={state} archives={archives} onSelect={item=>{setArchives(!!item.archived);select(item);}} onClose={()=>setSearching(false)}/>}
     {deleteTarget&&<DeleteSessionDialog session={state.sessions.find(item=>item.id===deleteTarget.id)||deleteTarget} onDelete={deleteSession} onClose={()=>setDeleteTarget(null)}/>}
+    {removeProjectTarget&&<RemoveProjectDialog project={removeProjectTarget} sessions={state.sessions.filter(item=>item.projectId===removeProjectTarget.id)} onRemove={removeProject} onClose={()=>setRemoveProjectTarget(null)}/>}
     {rename&&<div className="modal-backdrop"><form className="rename-dialog" onSubmit={event=>{event.preventDefault();act(async()=>{await request('session.update',{sessionId:rename,title:name});await refresh();setRename(null);});}}><h2>重命名聊天</h2><input autoFocus aria-label="聊天标题" maxLength={160} value={name} onChange={event=>setName(event.target.value)}/><div><button type="button" onClick={()=>setRename(null)}>取消</button><button className="primary" type="submit">保存</button></div></form></div>}
   </div>;
 }

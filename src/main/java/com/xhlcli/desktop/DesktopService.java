@@ -50,6 +50,7 @@ public final class DesktopService implements AutoCloseable {
             case "commands.list" -> DesktopJson.MAPPER.valueToTree(DesktopCommands.catalog(
                     p.hasNonNull("sessionId")||p.hasNonNull("projectId")?resources(workspace(p)):null));
             case "project.add" -> addProject(p.path("path").asText());
+            case "project.remove" -> removeProject(p.path("projectId").asText());
             case "session.create" -> createSession(p);
             case "session.update" -> updateSession(p);
             case "session.delete" -> deleteSession(p);
@@ -114,15 +115,55 @@ public final class DesktopService implements AutoCloseable {
     }
     private ObjectNode publicState() {
         var state=store.state.deepCopy();
-        for(var session:state.withArray("sessions"))((ObjectNode)session).remove("history");
+        var removedProjects = new HashSet<String>();
+        var projects = state.withArray("projects");
+        for (int i = projects.size() - 1; i >= 0; i--) {
+            var project = projects.get(i);
+            if (project.path("removed").asBoolean()) {
+                removedProjects.add(project.path("id").asText());
+                projects.remove(i);
+            }
+        }
+        var sessions = state.withArray("sessions");
+        for (int i = sessions.size() - 1; i >= 0; i--) {
+            var session = (ObjectNode) sessions.get(i);
+            if (removedProjects.contains(session.path("projectId").asText())) sessions.remove(i);
+            else session.remove("history");
+        }
         return state;
     }
     private ObjectNode addProject(String value) throws Exception {
         Path path=Path.of(value).toRealPath();
         if(!Files.isDirectory(path))throw new IllegalArgumentException("请选择文件夹");
-        for(var item:store.state.withArray("projects"))if(item.path("path").asText().equals(path.toString()))return (ObjectNode)item;
+        for (var item : store.state.withArray("projects")) {
+            if (!item.path("path").asText().equals(path.toString())) continue;
+            var project = (ObjectNode) item;
+            if (project.path("removed").asBoolean()) setProjectRemoved(project, false);
+            return project.deepCopy();
+        }
         var item=store.state.withArray("projects").addObject();item.put("id",DesktopStore.id());item.put("path",path.toString());
         item.put("name",path.getFileName()==null?path.toString():path.getFileName().toString());store.save();return item.deepCopy();
+    }
+    private ObjectNode removeProject(String id) throws Exception {
+        var project = store.project(id);
+        for (var session : store.state.withArray("sessions")) {
+            if (id.equals(session.path("projectId").asText()) && active.containsKey(session.path("id").asText()))
+                throw new IllegalStateException("请先停止该项目中的任务再移除项目");
+        }
+        setProjectRemoved(project, true);
+        return DesktopJson.MAPPER.createObjectNode().put("ok", true);
+    }
+    private void setProjectRemoved(ObjectNode project, boolean removed) throws Exception {
+        var previous = project.get("removed");
+        if (removed) project.put("removed", true);
+        else project.remove("removed");
+        try {
+            store.save();
+        } catch (Exception failure) {
+            if (previous == null) project.remove("removed");
+            else project.set("removed", previous);
+            throw failure;
+        }
     }
     private ObjectNode createSession(ObjectNode p) throws Exception {
         String approvalMode=p.has("approvalMode")?validateApprovalMode(p.get("approvalMode")):"on-request";

@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {ChevronDown,Folder,ListFilter,MessageSquare,Pin,Trash2,X} from 'lucide-react';
+import {ChevronDown,Folder,FolderMinus,ListFilter,MessageSquare,Pin,Trash2,X} from 'lucide-react';
 import {searchSessions,sessionAge} from './session-search.mjs';
 import {running} from './turn-display.mjs';
 import './session-dialogs.css';
@@ -85,33 +85,51 @@ export function SessionSearch({state,archives,onSelect,onClose}){
   </dialog>;
 }
 
-export function DeleteSessionDialog({session,onDelete,onClose}){
+function ConfirmRemovalDialog({icon:Icon,title,name,detail,blocked,confirmLabel,pendingLabel,onConfirm,onClose}){
   const dialog=useRef(null),cancel=useRef(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
-  const active=session.turns.some(running);
   useEffect(()=>{dialog.current.showModal();cancel.current.focus();},[]);
   const close=()=>{if(!busy){dialog.current.close();onClose();}};
   const confirm=async()=>{
-    if(busy||active)return;
+    if(busy||blocked)return;
     setBusy(true);setError('');
     try{
-      await onDelete(session);
+      await onConfirm();
       dialog.current.close();onClose();
     }catch(failure){
       setError(failure.message.replace(/^Error invoking remote method '[^']+': Error: /,''));
       setBusy(false);
     }
   };
-  return <dialog ref={dialog} className="delete-session-dialog" aria-labelledby="delete-chat-title"
+  return <dialog ref={dialog} className="delete-session-dialog" aria-labelledby="confirm-removal-title"
     onCancel={event=>{event.preventDefault();close();}}>
-    <h2 id="delete-chat-title"><Trash2 size={20}/>删除聊天？</h2>
-    <p className="delete-session-name">{session.title}</p>
-    <p>此聊天及其消息记录将被永久删除。项目文件、附件、执行快照和独立轨迹记录仍会保留。</p>
-    {active&&<p role="alert">请先停止当前任务再删除聊天。</p>}
+    <h2 id="confirm-removal-title"><Icon size={20}/>{title}</h2>
+    <p className="delete-session-name">{name}</p>
+    {detail}
+    {blocked&&<p role="alert">{blocked}</p>}
     {error&&<p className="delete-session-error" role="alert">{error}</p>}
     <div className="delete-session-actions">
       <button ref={cancel} disabled={busy} onClick={close}>取消</button>
-      <button className="danger-button" disabled={busy||active} onClick={confirm}>{busy?'正在删除…':'删除聊天'}</button>
+      <button className="danger-button" disabled={busy||!!blocked} onClick={confirm}>{busy?pendingLabel:confirmLabel}</button>
     </div>
   </dialog>;
+}
+
+export function DeleteSessionDialog({session,onDelete,onClose}){
+  return <ConfirmRemovalDialog icon={Trash2} title="删除聊天？" name={session.title}
+    detail={<p>此聊天及其消息记录将被永久删除。项目文件、附件、执行快照和独立轨迹记录仍会保留。</p>}
+    blocked={session.turns.some(running)?'请先停止当前任务再删除聊天。':''}
+    confirmLabel="删除聊天" pendingLabel="正在删除…" onConfirm={()=>onDelete(session)} onClose={onClose}/>;
+}
+
+export function RemoveProjectDialog({project,sessions,onRemove,onClose}){
+  const count=sessions.length;
+  return <ConfirmRemovalDialog icon={FolderMinus} title="移除项目？" name={project.name}
+    detail={<>
+      <p className="remove-project-path">{project.path}</p>
+      <p>项目{count>0?`及其 ${count} 个聊天`:''}将从工作区移除。重新添加此目录即可恢复，磁盘文件与聊天记录会保留。</p>
+      <p>已有定时任务继续按原设置运行，可在定时任务页暂停或删除。</p>
+    </>}
+    blocked={sessions.some(session=>session.turns.some(running))?'请先停止该项目中的任务再移除项目。':''}
+    confirmLabel="移除项目" pendingLabel="正在移除…" onConfirm={()=>onRemove(project)} onClose={onClose}/>;
 }

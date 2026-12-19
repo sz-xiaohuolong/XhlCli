@@ -33,6 +33,10 @@ class DesktopSchedulesTest {
                 assertTrue(service.handle("state",p()).path("sessions").isEmpty());
                 assertThrows(Exception.class,()->service.handle("schedules.save",input.deepCopy().put("projectId","不存在")));
                 assertThrows(Exception.class,()->service.handle("schedules.save",input.deepCopy().put("zone","未知时区")));
+                var schedule=service.handle("schedules.list",p()).path("schedules").get(0);
+                assertTrue(service.handle("project.remove",p("projectId",projectId)).path("ok").asBoolean());
+                assertEquals(schedule,service.handle("schedules.list",p()).path("schedules").get(0));
+                assertEquals("今日新闻汇总",service.handle("schedules.runs",p("id",id)).get(0).path("result").asText());
                 service.handle("schedules.toggle",p("id",id).put("enabled",false));
             }
             try(var service=new DesktopService(home,env,e->{})) {

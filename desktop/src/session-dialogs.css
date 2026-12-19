@@ -8,6 +8,10 @@
 .session-delete{width:26px;height:28px;flex:none;opacity:0;color:var(--muted);padding:0;margin-right:2px}
 .session-entry:hover .session-delete,.session-entry:focus-within .session-delete,.session-entry.current .session-delete{opacity:1}
 .session-delete:not(:disabled):hover{color:#a84131;background:#a8413110}
+.project-remove{width:26px;height:28px;flex:none;opacity:0;padding:0;margin-right:2px}
+.project-row:hover .project-remove,.project-row:focus-within .project-remove,.project-row:has(.current-project) .project-remove{opacity:1}
+.project-remove:not(:disabled):hover{background:#a8413110}
+.project-remove:not(:disabled):hover svg{color:#a84131}
 .dropdown .delete-menu-item{color:#a84131}
 
 .session-search-dialog,.delete-session-dialog{padding:0;border:1px solid #dedad1;border-radius:16px;color:var(--ink);background:var(--paper);box-shadow:0 16px 48px #30261b30,0 2px 5px #30261b0c;overflow:visible}
@@ -46,6 +50,7 @@
 .delete-session-dialog h2 svg,.delete-session-error{color:#a84131}
 .delete-session-dialog p{line-height:1.65;color:var(--muted);margin:8px 0;overflow-wrap:anywhere}
 .delete-session-dialog .delete-session-name{font-weight:600;color:var(--ink)}
+.delete-session-dialog .remove-project-path{font-size:12px;overflow-wrap:anywhere;margin-top:0}
 .delete-session-dialog .delete-session-error{color:#a84131}
 .delete-session-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}
 .delete-session-actions button{padding:8px 15px;border:1px solid var(--line)}

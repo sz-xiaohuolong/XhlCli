@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {Archive,Blocks,ChevronDown,ChevronRight,Clock3,Folder,Pin,Plus,Search,Settings,Trash2} from 'lucide-react';
+import {Archive,Blocks,ChevronDown,ChevronRight,Clock3,Folder,FolderMinus,Pin,Plus,Search,Settings,Trash2} from 'lucide-react';
 import {running} from './turn-display.mjs';
 
 export function BrandMark(){
@@ -20,7 +20,7 @@ function SessionRow({item,selected,select,onDelete}){
   </div>;
 }
 
-export function WorkspaceNav({state,selected,project,archives,setArchives,select,openProject,addProject,newChat,setPage,searching,setSearching,onDelete}){
+export function WorkspaceNav({state,selected,project,archives,setArchives,select,openProject,addProject,newChat,setPage,searching,setSearching,onDelete,onRemoveProject}){
   const [collapsed,setCollapsed]=useState([]);
   const visible=state.sessions.filter(s=>!!s.archived===archives);
   const row=item=><SessionRow key={item.id} item={item} selected={selected} select={select} onDelete={onDelete}/>;
@@ -36,12 +36,14 @@ export function WorkspaceNav({state,selected,project,archives,setArchives,select
       <div className="section-heading">{archives?'已归档的聊天':'项目'}<button aria-label="添加项目" title="添加项目" className="icon-button" onClick={addProject}><Plus size={17}/></button></div>
       {state.projects.map(p=>{
         const items=visible.filter(s=>s.projectId===p.id&&(!s.pinned||archives)).reverse();
+        const busy=state.sessions.some(s=>s.projectId===p.id&&s.turns.some(running));
         const open=!collapsed.includes(p.id);
         if(archives&&!items.length)return null;
         return <div key={p.id}>
           <div className="project-row">
             <button aria-expanded={open} aria-label={(open?'折叠':'展开')+p.name} onClick={()=>setCollapsed(list=>open?[...list,p.id]:list.filter(id=>id!==p.id))}>{open?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button>
             <button className={project?.id===p.id?'current-project':''} onClick={()=>openProject(p.id)} title={p.path}><Folder size={15}/><span>{p.name}</span></button>
+            <button className="project-remove" aria-label={'移除项目 '+p.name} title={busy?'请先停止该项目中的任务':'移除项目'} disabled={busy} onClick={()=>onRemoveProject(p)}><FolderMinus size={15}/></button>
           </div>
           {open&&<div className="sessions">{items.map(row)}</div>}
         </div>;

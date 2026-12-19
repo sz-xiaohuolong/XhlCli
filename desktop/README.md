@@ -106,6 +106,7 @@ java -cp target/xhlcli-1.0.1.jar com.xhlcli.desktop.DesktopMain
 | `state` | 无；返回项目、会话与显示事件，隐藏模型内部历史 |
 | `skills.list` / `skills.set` | 可选 `projectId/sessionId`；设置另需 `name` 与布尔 `enabled`，返回当前有效技能列表 |
 | `project.add` | `path` |
+| `project.remove` | `projectId`；移出工作区，保留目录、聊天与定时任务，重新添加同一目录可恢复；前台任务运行中拒绝移除 |
 | `session.create` | `projectId`、可选 `model`（`provider:model`）、`approvalMode`（默认 `on-request`，可选 `auto`） |
 | `session.update` | `sessionId` 与 `title/model/pinned/archived/approvalMode` |
 | `session.delete` | `sessionId`；UI 确认后删除会话及历史，运行中拒绝删除，保留项目文件、附件、共享快照和独立轨迹 |
