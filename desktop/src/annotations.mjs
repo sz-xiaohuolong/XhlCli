@@ -78,6 +78,13 @@ export function clearDraft(key, storage = defaultStorage()) {
   }
 }
 
+export function clearSessionDrafts(sessionId, storage = defaultStorage()) {
+  if (!sessionId || !storage) return;
+  for (const key of readDraftIndex(storage)) {
+    if (key.startsWith(`plan:${sessionId}:`) || key.startsWith(`diff:${sessionId}:`)) clearDraft(key, storage);
+  }
+}
+
 export function saveDraft(key, value, storage = defaultStorage()) {
   if (!key || !storage) return false;
   if (isEmptyDraft(value)) {

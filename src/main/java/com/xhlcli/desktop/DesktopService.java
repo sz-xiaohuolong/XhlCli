@@ -52,6 +52,7 @@ public final class DesktopService implements AutoCloseable {
             case "project.add" -> addProject(p.path("path").asText());
             case "session.create" -> createSession(p);
             case "session.update" -> updateSession(p);
+            case "session.delete" -> deleteSession(p);
             case "turn.start" -> start(p);
             case "turn.cancel" -> cancel(p.path("sessionId").asText());
             case "approval.respond" -> approve(p);
@@ -167,6 +168,25 @@ public final class DesktopService implements AutoCloseable {
             current.approval.complete(ApprovalResult.approve());
         }
         var result=stored.deepCopy();result.remove("history");return result;
+    }
+    private ObjectNode deleteSession(ObjectNode p) throws Exception {
+        String id = p.path("sessionId").asText();
+        if (active.containsKey(id)) throw new IllegalStateException("请先停止当前任务再删除聊天");
+        var session = store.session(id);
+        var sessions = store.state.withArray("sessions");
+        for (int index = 0; index < sessions.size(); index++) {
+            if (sessions.get(index) != session) continue;
+            sessions.remove(index);
+            try {
+                store.save();
+            } catch (Exception failure) {
+                sessions.insert(index, session);
+                throw failure;
+            }
+            learnWorkflows.remove(id);
+            return DesktopJson.MAPPER.createObjectNode().put("ok", true);
+        }
+        throw new IllegalArgumentException("会话不存在");
     }
     private static void saveCalibration(ObjectNode session, String model, double factor) {
         session.put("calibrationModel", model);

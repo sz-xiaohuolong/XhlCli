@@ -89,6 +89,35 @@ class DesktopServiceTest {
             for(var session:service.handle("state",params()).path("sessions"))assertEquals("on-request",session.path("approvalMode").asText());
         }
     }
+    @Test void deletingSessionIsAtomicAndPersistsWithoutTouchingOtherSessionsOrProject() throws Exception {
+        Path home=temp.resolve("home"),project=Files.createDirectory(temp.resolve("project"));
+        Path source=Files.writeString(project.resolve("source.txt"),"保留项目文件");
+        String deleted,retained,projectId;
+        try(var service=new DesktopService(home,Map.of(),event->{})) {
+            projectId=service.handle("project.add",params("path",project.toString())).path("id").asText();
+            deleted=service.handle("session.create",params("projectId",projectId)).path("id").asText();
+            retained=service.handle("session.create",params("projectId",projectId)).path("id").asText();
+            service.handle("session.update",params("sessionId",deleted).put("pinned",true).put("archived",true));
+            var previous=service.handle("state",params());
+            Path stateFile=home.resolve(".xhlcli/desktop/state.json"),backup=stateFile.resolveSibling("state.backup");
+            Files.move(stateFile,backup);Files.createDirectory(stateFile);
+            try {
+                assertThrows(Exception.class,()->service.handle("session.delete",params("sessionId",deleted)));
+                assertEquals(previous,service.handle("state",params()));
+            }finally{Files.delete(stateFile);Files.move(backup,stateFile);}
+            assertTrue(service.handle("session.delete",params("sessionId",deleted)).path("ok").asBoolean());
+            assertThrows(IllegalArgumentException.class,()->service.handle("session.delete",params("sessionId",deleted)));
+            assertEquals("保留项目文件",Files.readString(source));
+            assertEquals(previous.at("/sessions/1"),service.handle("state",params()).at("/sessions/0"));
+        }
+        try(var service=new DesktopService(home,Map.of(),event->{})) {
+            var state=service.handle("state",params());
+            assertEquals(1,state.path("sessions").size());
+            assertEquals(retained,state.at("/sessions/0/id").asText());
+            assertEquals(projectId,state.at("/projects/0/id").asText());
+            assertThrows(IllegalArgumentException.class,()->service.handle("session.update",params("sessionId",deleted,"title","不存在")));
+        }
+    }
     @Test void automaticApprovalExecutesToolsButKeepsPathProtection() throws Exception {
         try(var server=new MockWebServer()) {
             server.start();server.enqueue(tool("auto.txt","自动批准的内容"));server.enqueue(response("完成"));
@@ -120,6 +149,7 @@ class DesktopServiceTest {
                 String id=service.handle("session.create",params("projectId",projectId)).path("id").asText();
                 service.handle("turn.start",params("sessionId",id,"input","先等待审批"));
                 var approval=await(events,"approval.request");assertFalse(Files.exists(project.resolve("first.txt")));
+                assertThrows(IllegalStateException.class,()->service.handle("session.delete",params("sessionId",id)));
                 Path stateFile=temp.resolve("home/.xhlcli/desktop/state.json"),backup=stateFile.resolveSibling("state.backup");
                 Files.move(stateFile,backup);Files.createDirectory(stateFile);
                 try {

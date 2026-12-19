@@ -11,6 +11,17 @@ function createMemoryStorage({quotaLimit=Infinity,failGet=false,failSet=false}={
   };
 }
 
+test('删除会话只清理该会话的计划及差异批注草稿',async()=>{
+  const {clearSessionDrafts,saveDraft,loadDraft,planDraftKey,diffDraftKey}=await import('../src/annotations.mjs');
+  const storage=createMemoryStorage();
+  const keys=[planDraftKey('s1','p'),diffDraftKey('s1','t'),planDraftKey('s10','p')];
+  for(const key of keys)saveDraft(key,{globalFeedback:'保留或删除'},storage);
+  clearSessionDrafts('s1',storage);
+  assert.equal(loadDraft(keys[0],storage),null);
+  assert.equal(loadDraft(keys[1],storage),null);
+  assert.deepEqual(loadDraft(keys[2],storage),{globalFeedback:'保留或删除'});
+});
+
 test('parseUnifiedDiff 准确计算多 hunk、增删改、新删文件与特殊元信息行号',async()=>{
   const {parseUnifiedDiff}=await import('../src/annotations.mjs');
   const diff=[

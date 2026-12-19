@@ -108,6 +108,7 @@ java -cp target/xhlcli-1.0.1.jar com.xhlcli.desktop.DesktopMain
 | `project.add` | `path` |
 | `session.create` | `projectId`、可选 `model`（`provider:model`）、`approvalMode`（默认 `on-request`，可选 `auto`） |
 | `session.update` | `sessionId` 与 `title/model/pinned/archived/approvalMode` |
+| `session.delete` | `sessionId`；UI 确认后删除会话及历史，运行中拒绝删除，保留项目文件、附件、共享快照和独立轨迹 |
 | `turn.start` | `sessionId`、`input`、`attachments: [{path,type}]` |
 | `turn.cancel` | `sessionId` |
 | `approval.respond` | `sessionId`、`approvalId`、`allow` |

@@ -2,9 +2,10 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Turn} from './turn-view.jsx';
 import {applyTurnEvent} from './conversation-events.mjs';
-import {FolderOpen,Folder,SquarePen,PanelLeft,ArrowUp,Plus,X,ChevronDown,ShieldCheck,Terminal,FileText,Image,Check,Square,LoaderCircle,Archive,Pin,MoreHorizontal,ArrowLeft,AlertCircle,RefreshCw,Activity,Files} from 'lucide-react';
+import {FolderOpen,Folder,SquarePen,PanelLeft,ArrowUp,Plus,X,ChevronDown,ShieldCheck,Terminal,FileText,Image,Check,Square,LoaderCircle,Archive,Pin,MoreHorizontal,ArrowLeft,AlertCircle,RefreshCw,Activity,Files,Trash2} from 'lucide-react';
 import './style.css';
 import {WorkspaceNav,BrandMark} from './workspace-nav.jsx';
+import {SessionSearch,DeleteSessionDialog} from './session-dialogs.jsx';
 import {ChangeDock} from './change-dock.jsx';
 import {running,fileIndex,diffStats} from './turn-display.mjs';
 import ScheduledTasks from './ScheduledTasks.jsx';
@@ -13,7 +14,7 @@ import {commandSuggestions,needsModel} from './commands.mjs';
 import {ComposerControls} from './composer-controls.jsx';
 import {DiffReviewPanel} from './diff-review.jsx';
 import {TracePanel} from './trace-panel.jsx';
-import {appendDiffFeedbackToDraft,clearDraft,diffDraftKey} from './annotations.mjs';
+import {appendDiffFeedbackToDraft,clearDraft,clearSessionDrafts,diffDraftKey} from './annotations.mjs';
 
 const api=window.xhl;
 
@@ -23,7 +24,8 @@ function IconButton({icon:Icon,label,active=false,...props}){return <button clas
 function App(){
   const [state,setState]=useState({projects:[],sessions:[]}),[selected,setSelected]=useState(null),[projectId,setProjectId]=useState(null);
   const [page,setPage]=useState('chat'),[sidebar,setSidebar]=useState(true),[loading,setLoading]=useState(true),[error,setError]=useState(''),[toast,setToast]=useState('');
-  const [query,setQuery]=useState(''),[searching,setSearching]=useState(false),[archives,setArchives]=useState(false),[menu,setMenu]=useState(false);
+  const [searching,setSearching]=useState(false),[archives,setArchives]=useState(false),[menu,setMenu]=useState(false);
+  const [deleteTarget,setDeleteTarget]=useState(null);
   const [drafts,setDrafts]=useState({}),[attachments,setAttachments]=useState([]),[sending,setSending]=useState(false),[models,setModels]=useState([]),[defaultModel,setDefaultModel]=useState(''),[diff,setDiff]=useState(null),[traceTarget,setTraceTarget]=useState(null);
   const [newModel,setNewModel]=useState(''),[newEffort,setNewEffort]=useState('default'),[modelSaving,setModelSaving]=useState(false);
   const [approvalSaving,setApprovalSaving]=useState(null),[newApprovalMode,setNewApprovalMode]=useState('on-request');
@@ -72,8 +74,7 @@ function App(){
   useEffect(()=>{const handler=event=>{
     if(event.defaultPrevented||event.isComposing||document.querySelector('dialog[open]'))return;
     if((event.metaKey||event.ctrlKey)&&event.key==='k'){
-      event.preventDefault();setPage('chat');setSidebar(true);setShowWithPanel(true);setSearching(true);
-      requestAnimationFrame(()=>document.querySelector('.search-input input')?.focus());return;
+      event.preventDefault();setPage('chat');setSearching(true);return;
     }
     if((event.metaKey||event.ctrlKey)&&event.key==='n'){event.preventDefault();newChat();}if(event.key==='Escape'){if(menu||projectsOpen){setMenu(false);setProjectsOpen(false);return;}setDiff(null);setTraceTarget(null);setMenu(false);setRename(null);}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);},[project,menu,projectsOpen]);
   const addProject=()=>act(async()=>{const path=await api.chooseProject();if(!path)return;const item=await request('project.add',{path});await refresh();setProjectId(item.id);setNewApprovalMode('on-request');setNewModel('');setNewEffort('default');setSelected(null);setPage('chat');});
@@ -117,6 +118,15 @@ function App(){
   const appendFiles=paths=>setAttachments(current=>[...current,...paths.map(path=>({path,type:/\.(png|jpe?g|gif|webp)$/i.test(path)?'image':'file'}))].slice(0,8));
   const paste=event=>{const item=Array.from(event.clipboardData?.items||[]).find(item=>item.type==='image/png');if(!item)return;event.preventDefault();const reader=new FileReader();reader.onload=()=>act(async()=>appendFiles([await api.saveImage(reader.result)]));reader.readAsDataURL(item.getAsFile());};
   const update=(values)=>act(async()=>{await request('session.update',{sessionId:session.id,...values});await refresh();});
+  const deleteSession=async item=>{
+    if(sending&&selected===item.id)throw new Error('请等待当前任务提交后再删除聊天');
+    await request('session.delete',{sessionId:item.id});
+    setState(current=>({...current,sessions:current.sessions.filter(session=>session.id!==item.id)}));
+    setDrafts(current=>{const next={...current};delete next[item.id];return next;});
+    clearSessionDrafts(item.id);
+    if(selected===item.id)newChat();
+    notify('聊天已删除');
+  };
   // 保留按需读取：定位只改变已打开面板的焦点，不新增请求。
   const viewChanges=(turn,path)=>{
     if(path&&diff?.turn.id===turn.id){setDiff({...diff,focus:{path}});return;}
@@ -165,12 +175,12 @@ function App(){
             <button onClick={()=>{setProjectsOpen(false);addProject()}}><Plus size={15}/>添加项目</button>
           </div>}
         </div>
-        <div className="header-actions">{project&&<button className="subtle-button" aria-label="执行轨迹" title="执行轨迹" onClick={openTraceList}><Activity size={14}/><span>执行轨迹</span></button>}{session&&<><button className="subtle-button" aria-label="打开终端" title="打开终端" onClick={()=>act(()=>api.openTerminal(session.id))}><Terminal size={15}/><span>终端</span></button><div className="menu-wrapper"><IconButton icon={MoreHorizontal} label="聊天操作" onClick={()=>{setProjectsOpen(false);setMenu(!menu)}}/>{menu&&<div className="dropdown"><button onClick={()=>{setRename(session.id);setName(session.title);setMenu(false);}}><SquarePen size={15}/>重命名</button><button onClick={()=>{update({pinned:!session.pinned});setMenu(false);}}><Pin size={15}/>{session.pinned?'取消置顶':'置顶聊天'}</button><button onClick={()=>{update({archived:!session.archived});setMenu(false);}}><Archive size={15}/>{session.archived?'恢复聊天':'归档聊天'}</button></div>}</div></>}</div>
+        <div className="header-actions">{project&&<button className="subtle-button" aria-label="执行轨迹" title="执行轨迹" onClick={openTraceList}><Activity size={14}/><span>执行轨迹</span></button>}{session&&<><button className="subtle-button" aria-label="打开终端" title="打开终端" onClick={()=>act(()=>api.openTerminal(session.id))}><Terminal size={15}/><span>终端</span></button><div className="menu-wrapper"><IconButton icon={MoreHorizontal} label="聊天操作" onClick={()=>{setProjectsOpen(false);setMenu(!menu)}}/>{menu&&<div className="dropdown"><button onClick={()=>{setRename(session.id);setName(session.title);setMenu(false);}}><SquarePen size={15}/>重命名</button><button onClick={()=>{update({pinned:!session.pinned});setMenu(false);}}><Pin size={15}/>{session.pinned?'取消置顶':'置顶聊天'}</button><button onClick={()=>{update({archived:!session.archived});setMenu(false);}}><Archive size={15}/>{session.archived?'恢复聊天':'归档聊天'}</button><button className="delete-menu-item" disabled={!!activeTurn||sending} onClick={()=>{setMenu(false);setDeleteTarget(session);}}><Trash2 size={15}/>删除聊天</button></div>}</div></>}</div>
       </>}
     </header>
     <div className="workspace">
       {page==='schedules'?<ScheduledTasks projects={state.projects} sidebar={showSidebar} onProjectsChanged={refresh} onSettings={()=>setPage('settings')}/>:<>
-      {showSidebar&&<WorkspaceNav {...{state,selected,project,archives,setArchives,select,openProject,addProject,newChat,setPage,searching,setSearching,query,setQuery}}/>}
+      {showSidebar&&<WorkspaceNav {...{state,selected,project,archives,setArchives,select,openProject,addProject,newChat,setPage,searching,setSearching}} onDelete={setDeleteTarget}/>}
       <main className="main-panel">
         {page==='skills'?<SkillsPage projects={state.projects} project={project} notify={notify}/>:page==='settings'?<SettingsPage project={project} session={session} approvalMode={approvalMode} onError={setError} notify={notify} onSaved={()=>{refresh();request('config.get',project?{projectId:project.id}:{}).then(config=>{setModels(config.models);setDefaultModel(config.defaultModel);}).catch(failure=>setError(failure.message));}}/>:<>
           <div className="chat-workspace"><div className={'conversation'+(landing?' landing':'')}>
@@ -203,6 +213,8 @@ function App(){
     </div>
     {error&&<div className="error-banner" role="alert"><AlertCircle size={18}/><span>{error}</span><button onClick={()=>act(refresh)} title="刷新状态"><RefreshCw size={16}/></button><button onClick={()=>setError('')} aria-label="关闭错误"><X size={16}/></button></div>}
     {toast&&<div className="toast" role="status"><Check size={16}/>{toast}</div>}
+    {searching&&<SessionSearch state={state} archives={archives} onSelect={item=>{setArchives(!!item.archived);select(item);}} onClose={()=>setSearching(false)}/>}
+    {deleteTarget&&<DeleteSessionDialog session={state.sessions.find(item=>item.id===deleteTarget.id)||deleteTarget} onDelete={deleteSession} onClose={()=>setDeleteTarget(null)}/>}
     {rename&&<div className="modal-backdrop"><form className="rename-dialog" onSubmit={event=>{event.preventDefault();act(async()=>{await request('session.update',{sessionId:rename,title:name});await refresh();setRename(null);});}}><h2>重命名聊天</h2><input autoFocus aria-label="聊天标题" maxLength={160} value={name} onChange={event=>setName(event.target.value)}/><div><button type="button" onClick={()=>setRename(null)}>取消</button><button className="primary" type="submit">保存</button></div></form></div>}
   </div>;
 }
